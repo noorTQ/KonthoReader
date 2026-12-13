@@ -1514,7 +1514,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                             val requestedPage = coverPageFor(book.uri).coerceIn(0, renderer.pageCount - 1)
                             renderer.openPage(requestedPage).use { page ->
 
-                                val scale = minOf(360f / page.width, 520f / page.height)
+                                val thumbScale = DeviceMemory.scale(this)
+                                val scale = minOf(360f * thumbScale / page.width, 520f * thumbScale / page.height)
                                 val width = (page.width * scale).roundToInt().coerceAtLeast(1)
                                 val height = (page.height * scale).roundToInt().coerceAtLeast(1)
                                 val thumbnail = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -2351,10 +2352,11 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         if (index !in pageImages.indices || generation != readerGeneration) return
         if (pageBitmaps[index]?.isRecycled == false || !queuedPageRenders.add(index)) return
         val dimensions = pageDimensions.getOrNull(index) ?: return
-        val targetWidth = minOf(1500, maxOf(850, (basePageWidthPx * zoomScale.coerceAtMost(1.5f)).roundToInt()))
+        val memoryScale = DeviceMemory.scale(this)
+        val targetWidth = (minOf(1500, maxOf(850, (basePageWidthPx * zoomScale.coerceAtMost(1.5f)).roundToInt())) * memoryScale).roundToInt()
         val scale = minOf(
             targetWidth.toFloat() / dimensions.first,
-            2500f / dimensions.second
+            2500f * memoryScale / dimensions.second
         )
         val width = (dimensions.first * scale).roundToInt().coerceAtLeast(1)
         val height = (dimensions.second * scale).roundToInt().coerceAtLeast(1)
@@ -2403,12 +2405,19 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private val keepPagesAround by lazy { if (DeviceMemory.isLow(this)) 1 else 2 }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) trimReaderBitmaps()
+    }
+
     private fun trimReaderBitmaps() {
         if (!::readerScroll.isInitialized) return
         val iterator = pageBitmaps.entries.iterator()
         while (iterator.hasNext()) {
             val entry = iterator.next()
-            if (kotlin.math.abs(entry.key - currentPage) > 2) {
+            if (kotlin.math.abs(entry.key - currentPage) > keepPagesAround) {
                 if (entry.key in pageImages.indices) pageImages[entry.key].setImageDrawable(null)
                 if (!entry.value.isRecycled) entry.value.recycle()
                 iterator.remove()
@@ -3473,8 +3482,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         val dimensions = pageDimensions.getOrNull(pageIndex)
             ?: throw IOException("Page dimensions are not ready.")
 
-        val maxWidth = 1600
-        val maxHeight = 2500
+        val ocrScale = DeviceMemory.scale(this)
+        val maxWidth = (1600 * ocrScale).toInt()
+        val maxHeight = (2500 * ocrScale).toInt()
         val scale = minOf(
             maxWidth.toFloat() / dimensions.first,
             maxHeight.toFloat() / dimensions.second
