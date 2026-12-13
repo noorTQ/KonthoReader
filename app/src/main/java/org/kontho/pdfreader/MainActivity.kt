@@ -1514,8 +1514,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                             val requestedPage = coverPageFor(book.uri).coerceIn(0, renderer.pageCount - 1)
                             renderer.openPage(requestedPage).use { page ->
 
-                                val thumbScale = DeviceMemory.scale(this)
-                                val scale = minOf(360f * thumbScale / page.width, 520f * thumbScale / page.height)
+                                val scale = minOf(360f / page.width, 520f / page.height)
                                 val width = (page.width * scale).roundToInt().coerceAtLeast(1)
                                 val height = (page.height * scale).roundToInt().coerceAtLeast(1)
                                 val thumbnail = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -2352,11 +2351,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         if (index !in pageImages.indices || generation != readerGeneration) return
         if (pageBitmaps[index]?.isRecycled == false || !queuedPageRenders.add(index)) return
         val dimensions = pageDimensions.getOrNull(index) ?: return
-        val memoryScale = DeviceMemory.scale(this)
-        val targetWidth = (minOf(1500, maxOf(850, (basePageWidthPx * zoomScale.coerceAtMost(1.5f)).roundToInt())) * memoryScale).roundToInt()
+        val targetWidth = minOf(1500, maxOf(850, (basePageWidthPx * zoomScale.coerceAtMost(1.5f)).roundToInt()))
         val scale = minOf(
             targetWidth.toFloat() / dimensions.first,
-            2500f * memoryScale / dimensions.second
+            2500f / dimensions.second
         )
         val width = (dimensions.first * scale).roundToInt().coerceAtLeast(1)
         val height = (dimensions.second * scale).roundToInt().coerceAtLeast(1)
@@ -2405,19 +2403,12 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private val keepPagesAround by lazy { if (DeviceMemory.isLow(this)) 1 else 2 }
-
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) trimReaderBitmaps()
-    }
-
     private fun trimReaderBitmaps() {
         if (!::readerScroll.isInitialized) return
         val iterator = pageBitmaps.entries.iterator()
         while (iterator.hasNext()) {
             val entry = iterator.next()
-            if (kotlin.math.abs(entry.key - currentPage) > keepPagesAround) {
+            if (kotlin.math.abs(entry.key - currentPage) > 2) {
                 if (entry.key in pageImages.indices) pageImages[entry.key].setImageDrawable(null)
                 if (!entry.value.isRecycled) entry.value.recycle()
                 iterator.remove()
@@ -2620,7 +2611,6 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 isFocusable = true
             }
             row.addView(Ui.text(this, head, 13f, palette.accent, bold = true))
-            var truncated = false
             if (c.quote.isNotEmpty()) {
                 val quote = Ui.text(this, "“${c.quote}”", 14f, palette.text).apply {
                     maxLines = 3
@@ -2628,7 +2618,6 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     setLineSpacing(0f, 1.1f)
                 }
                 row.addView(quote, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Ui.dp(this@MainActivity, 4) })
-                if (c.quote.length > 110) truncated = true
             }
             if (c.text.isNotEmpty()) {
                 val note = Ui.text(this, c.text, 15f, palette.text, bold = true).apply {
@@ -2637,17 +2626,22 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     setLineSpacing(0f, 1.1f)
                 }
                 row.addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Ui.dp(this@MainActivity, 4) })
-                if (c.text.length > 150 || c.text.count { it == '\n' } >= 4) truncated = true
             }
-            val more = Ui.text(this, tr("Read full comment", "পুরো মন্তব্য পড়ুন"), 13f, palette.accent, bold = true).apply {
-                setPadding(0, Ui.dp(this@MainActivity, 8), Ui.dp(this@MainActivity, 12), Ui.dp(this@MainActivity, 4))
+            val more = Ui.text(this, tr("Open", "খুলুন"), 13.5f, palette.onAccent, bold = true).apply {
+                gravity = android.view.Gravity.CENTER
+                setPadding(Ui.dp(this@MainActivity, 18), Ui.dp(this@MainActivity, 8), Ui.dp(this@MainActivity, 18), Ui.dp(this@MainActivity, 8))
+                background = Ui.rippleShape(palette.accent, Ui.dp(this@MainActivity, 14).toFloat(), 0x33FFFFFF)
                 isClickable = true
+                isFocusable = true
                 setOnClickListener {
                     dialog?.dismiss()
                     showCommentDetail(comments, c)
                 }
             }
-            row.addView(more)
+            row.addView(more, LinearLayout.LayoutParams(-2, -2).apply {
+                gravity = android.view.Gravity.END
+                topMargin = Ui.dp(this@MainActivity, 8)
+            })
             row.setOnClickListener {
                 dialog?.dismiss()
                 showPage(c.page)
@@ -3482,9 +3476,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         val dimensions = pageDimensions.getOrNull(pageIndex)
             ?: throw IOException("Page dimensions are not ready.")
 
-        val ocrScale = DeviceMemory.scale(this)
-        val maxWidth = (1600 * ocrScale).toInt()
-        val maxHeight = (2500 * ocrScale).toInt()
+        val maxWidth = 1600
+        val maxHeight = 2500
         val scale = minOf(
             maxWidth.toFloat() / dimensions.first,
             maxHeight.toFloat() / dimensions.second

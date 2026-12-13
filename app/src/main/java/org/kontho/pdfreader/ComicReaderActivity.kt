@@ -56,12 +56,10 @@ class ComicReaderActivity : ComponentActivity() {
     private var insetBottom = 0
     private var bookUri: Uri? = null
 
-    private val bitmapCache by lazy {
-        object : LruCache<Int, Bitmap>(
-        (Runtime.getRuntime().maxMemory() / 1024L / (if (DeviceMemory.isLow(this@ComicReaderActivity)) 10L else 6L)).toInt().coerceAtLeast(16 * 1024)
+    private val bitmapCache = object : LruCache<Int, Bitmap>(
+        (Runtime.getRuntime().maxMemory() / 1024L / 6L).toInt().coerceAtLeast(16 * 1024)
     ) {
         override fun sizeOf(key: Int, value: Bitmap): Int = value.byteCount / 1024
-    }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -590,11 +588,8 @@ class ComicReaderActivity : ComponentActivity() {
             var sample = 1
             while (bounds.outWidth / (sample * 2) >= target) sample *= 2
 
-            while ((bounds.outWidth / sample).toLong() * (bounds.outHeight / sample) * 4L > (if (DeviceMemory.isLow(this)) 12L else 24L) * 1024 * 1024) sample *= 2
-            val options = BitmapFactory.Options().apply {
-                inSampleSize = sample
-                if (DeviceMemory.isLow(this@ComicReaderActivity)) inPreferredConfig = Bitmap.Config.RGB_565
-            }
+            while ((bounds.outWidth / sample).toLong() * (bounds.outHeight / sample) * 4L > 24L * 1024 * 1024) sample *= 2
+            val options = BitmapFactory.Options().apply { inSampleSize = sample }
             pages.open(index).use { BitmapFactory.decodeStream(it, null, options) }
         } catch (_: Throwable) {
             null
@@ -683,11 +678,6 @@ class ComicReaderActivity : ComponentActivity() {
         if (source != null) {
             prefs.edit().putInt("comic_page_$bookKey", currentPage).apply()
         }
-    }
-
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) bitmapCache.trimToSize(bitmapCache.size() / 2)
     }
 
     override fun onDestroy() {
