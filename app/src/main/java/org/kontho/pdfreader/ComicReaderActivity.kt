@@ -209,11 +209,22 @@ class ComicReaderActivity : ComponentActivity() {
                 actions = actions,
                 isActive = {
                     (it == ReaderAction.KEEP_AWAKE && KeepAwake.enabled(this)) ||
-                        (it == ReaderAction.READ_ALOUD && narrating) ||
+                        (it == ReaderAction.READ_ALOUD && narrating && !narrationPaused) ||
                         (it == ReaderAction.SLEEP_TIMER && SleepTimer.active())
                 },
-                isVisible = { it != ReaderAction.SLEEP_TIMER || narrating }
+                isVisible = { it != ReaderAction.SLEEP_TIMER }
             )
+        )
+        narrationPanel = NarrationPanel(
+            this, root, false,
+            onPlayPause = { toggleNarration() },
+            onSleep = {
+                chrome.pauseHide()
+                SleepTimer.showDialog(this, false, { stopNarration() }) { chrome.keepVisible() }
+            },
+            onStop = { stopNarration() },
+            onRestart = { restartNarration() },
+            onClose = { panelOpen = false; stopNarration() }
         )
         sliderBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -258,7 +269,9 @@ class ComicReaderActivity : ComponentActivity() {
             val page = (fraction * last).roundToInt().coerceIn(0, last.coerceAtLeast(0))
             if (finished) chrome.keepVisible() else {
                 chrome.pauseHide()
+                narrationPage = page
                 if (page != currentPage) goTo(page)
+                narrationUiChanged()
             }
         }
         chrome.attach(scrubber.view)
@@ -295,22 +308,21 @@ class ComicReaderActivity : ComponentActivity() {
 
     private fun showMenu(anchor: View) {
         chrome.pauseHide()
-        val entries = ArrayList<ReaderMenuEntry>()
-        entries += ReaderMenuEntry.Action(
-            if (narrating) tr("Stop reading aloud", "পড়া বন্ধ করুন") else tr("Read aloud (scans the page text)", "পড়ে শোনান (পৃষ্ঠার লেখা স্ক্যান করে)"),
-            { toggleNarration() },
-            { startActivity(Intent(this, VoiceSettingsActivity::class.java)) }
-        )
-        source?.pageCount?.let { count -> entries += ReaderMenuEntry.PageJump(count, currentPage) { goTo(it) } }
-        entries += ReaderMenuEntry.Action(tr("Rotate screen", "স্ক্রিন ঘোরান"), { rotate() })
-        entries += ReaderMenuEntry.Action(
-            if (KeepAwake.enabled(this)) tr("Keep screen awake ✓", "স্ক্রিন জাগিয়ে রাখুন ✓")
-            else tr("Keep screen awake", "স্ক্রিন জাগিয়ে রাখুন"),
-            { toggleKeepAwake() }
-        )
-        entries += ReaderMenuEntry.Action(tr("Share book", "বই শেয়ার করুন"), { bookUri?.let { BookSharing.share(this, it, bookName) } })
-        entries += ReaderMenuEntry.Action(tr("Download book", "বই ডাউনলোড"), { bookUri?.let { BookSharing.download(this, it, bookName) } })
-        entries += ReaderMenuEntry.Action(tr("Settings", "সেটিংস"), { startActivity(Intent(this, SettingsActivity::class.java)) })
+        val entries = ReaderMenus.build(this, ReaderMenus.Spec(
+            narrating = narrating,
+            onReadAloud = { if (narrating) stopNarration() else toggleNarration() },
+            onVoiceSettings = { startActivity(Intent(this, VoiceSettingsActivity::class.java)) },
+            pageCount = source?.pageCount ?: 0,
+            currentPage = currentPage,
+            onPage = { goTo(it) },
+            onSearch = null,
+            onRotate = { rotate() },
+            keepAwake = KeepAwake.enabled(this),
+            onKeepAwake = { toggleKeepAwake() },
+            onShare = { bookUri?.let { BookSharing.share(this, it, bookName) } },
+            onDownload = { bookUri?.let { BookSharing.download(this, it, bookName) } },
+            onSettings = { startActivity(Intent(this, SettingsActivity::class.java)) }
+        ))
         ReaderMenuPopup.show(this, anchor, entries) { chrome.keepVisible() }
     }
 
@@ -320,9 +332,43 @@ class ComicReaderActivity : ComponentActivity() {
     private var ttsReady = false
     private val ocrWorker = Executors.newSingleThreadExecutor()
 
+    private lateinit var narrationPanel: NarrationPanel
+    private var panelOpen = false
+    private var narrationPaused = false
+    private var narrationPage = 0
+
+    private fun narrationUiChanged() {
+        if (narrating) panelOpen = true
+        if (::narrationPanel.isInitialized) {
+            val count = source?.pageCount ?: 0
+            val text = tr("Page ${narrationPage + 1} of $count", "পৃষ্ঠা ${narrationPage + 1} / $count")
+            val fraction = if (count > 1) narrationPage / (count - 1f) else 0f
+            narrationPanel.update(if (panelOpen) (narrating && !narrationPaused) else null, text, fraction)
+            if (::chrome.isInitialized) chrome.bottomExtraDp = if (narrationPanel.isShowing) 88 else 0
+        }
+        if (::chrome.isInitialized) chrome.refresh()
+    }
+
+    private fun restartNarration() {
+        stopNarration()
+        narrating = true
+        narrationPaused = false
+        narrationUiChanged()
+        narratePage(currentPage, ++narrationRun, 0)
+    }
+
     private fun toggleNarration() {
-        if (narrating) {
-            stopNarration()
+        if (narrating && !narrationPaused) {
+            narrationPaused = true
+            narrationRun++
+            tts?.stop()
+            narrationUiChanged()
+            return
+        }
+        if (narrating && narrationPaused) {
+            narrationPaused = false
+            narrationUiChanged()
+            narratePage(narrationPage, ++narrationRun, 0)
             return
         }
         if (tts == null) {
@@ -342,7 +388,8 @@ class ComicReaderActivity : ComponentActivity() {
             return
         }
         narrating = true
-        chrome.refresh()
+        narrationPaused = false
+        narrationUiChanged()
         toast(tr(
             "Reading the text found on each page. Speech bubbles may be read imperfectly.",
             "প্রতিটি পৃষ্ঠায় পাওয়া লেখা পড়া হচ্ছে। স্পিচ বাবলের লেখা নিখুঁত নাও হতে পারে।"
@@ -354,10 +401,11 @@ class ComicReaderActivity : ComponentActivity() {
 
     private fun stopNarration() {
         narrating = false
+        narrationPaused = false
         narrateWhenReady = false
         narrationRun++
         tts?.stop()
-        if (::chrome.isInitialized) chrome.refresh()
+        narrationUiChanged()
     }
 
     private fun narratePage(page: Int, run: Int, emptyInARow: Int) {
