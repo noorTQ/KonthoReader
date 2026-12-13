@@ -2767,6 +2767,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         setBusy("Searching…", 0)
         worker.execute {
             val hits = ArrayList<SearchHit>()
+            var truncated = false
             try {
                 contentResolver.openInputStream(book.uri).use { input ->
                     if (input == null) return@use
@@ -2824,6 +2825,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             .show()
         worker.execute {
             val hits = ArrayList<SearchHit>()
+            var truncated = false
             var failure: String? = null
             try {
                 for (page in 0 until total) {
