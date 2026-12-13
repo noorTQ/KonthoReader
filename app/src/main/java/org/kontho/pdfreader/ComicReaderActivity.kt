@@ -46,14 +46,10 @@ class ComicReaderActivity : ComponentActivity() {
     private var mode = MODE_LTR
     private lateinit var scrubber: ReaderScrubber
     private var currentPage = 0
-    private var updatingSeek = false
 
     private lateinit var root: FrameLayout
     private lateinit var recycler: RecyclerView
     private lateinit var chrome: ReaderChrome
-    private lateinit var sliderBar: LinearLayout
-    private lateinit var pageLabel: TextView
-    private lateinit var seek: SeekBar
     private lateinit var loadingLabel: TextView
     private val snap = PagerSnapHelper()
     private var insetTop = 0
@@ -226,44 +222,6 @@ class ComicReaderActivity : ComponentActivity() {
             onRestart = { restartNarration() },
             onClose = { panelOpen = false; stopNarration() }
         )
-        sliderBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(24).toFloat()
-                setColor(Color.argb(224, 22, 29, 26))
-                setStroke(dp(1), Color.argb(80, 255, 255, 255))
-            }
-            setPadding(dp(16), dp(6), dp(16), dp(6))
-            elevation = dp(6).toFloat()
-        }
-        pageLabel = Ui.text(this, "", 12.5f, Color.WHITE, bold = true)
-        seek = SeekBar(this).apply {
-            max = (count - 1).coerceAtLeast(0)
-            progress = currentPage
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    if (fromUser && !updatingSeek) goTo(progress)
-                }
-
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {
-                    chrome.pauseHide()
-                }
-
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {
-                    chrome.keepVisible()
-                }
-            })
-        }
-        sliderBar.addView(seek, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        sliderBar.addView(pageLabel, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { marginStart = dp(12) })
-        root.addView(sliderBar, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
-        ).apply { marginStart = dp(12); marginEnd = dp(12) })
-        chrome.attach(sliderBar)
         scrubber = ReaderScrubber(this, root) { fraction, finished ->
             val last = (source?.pageCount ?: 1) - 1
             val page = (fraction * last).roundToInt().coerceIn(0, last.coerceAtLeast(0))
@@ -282,10 +240,6 @@ class ComicReaderActivity : ComponentActivity() {
     private fun applyInsets() {
         if (!::chrome.isInitialized) return
         chrome.setInsets(insetTop, insetBottom)
-        (sliderBar.layoutParams as? FrameLayout.LayoutParams)?.let {
-            it.bottomMargin = insetBottom + dp(16 + 52 + 10)
-            sliderBar.layoutParams = it
-        }
     }
 
     private fun toggleBars() = chrome.toggle()
@@ -540,7 +494,6 @@ class ComicReaderActivity : ComponentActivity() {
         }
         recycler.adapter = PageAdapter()
         (recycler.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(page, 0)
-        seek.layoutDirection = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         setPage(page)
     }
 
@@ -614,17 +567,11 @@ class ComicReaderActivity : ComponentActivity() {
         currentPage = page
         source?.pageCount?.let { ReadingProgress.set(this, bookKey, ReadingProgress.pageFraction(page, it), page) }
         updatePageLabel()
-        if (::seek.isInitialized && seek.progress != page) {
-            updatingSeek = true
-            seek.progress = page
-            updatingSeek = false
-        }
     }
 
     private fun updatePageLabel() {
         val count = source?.pageCount ?: return
         if (::scrubber.isInitialized) scrubber.setLabel(currentPage + 1, count)
-        if (::pageLabel.isInitialized) pageLabel.text = "${currentPage + 1} / $count"
     }
 
     private fun targetWidth(): Int {
