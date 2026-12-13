@@ -46,14 +46,10 @@ class ComicReaderActivity : ComponentActivity() {
     private var mode = MODE_LTR
     private lateinit var scrubber: ReaderScrubber
     private var currentPage = 0
-    private var updatingSeek = false
 
     private lateinit var root: FrameLayout
     private lateinit var recycler: RecyclerView
     private lateinit var chrome: ReaderChrome
-    private lateinit var sliderBar: LinearLayout
-    private lateinit var pageLabel: TextView
-    private lateinit var seek: SeekBar
     private lateinit var loadingLabel: TextView
     private val snap = PagerSnapHelper()
     private var insetTop = 0
@@ -209,56 +205,31 @@ class ComicReaderActivity : ComponentActivity() {
                 actions = actions,
                 isActive = {
                     (it == ReaderAction.KEEP_AWAKE && KeepAwake.enabled(this)) ||
-                        (it == ReaderAction.READ_ALOUD && narrating) ||
+                        (it == ReaderAction.READ_ALOUD && narrating && !narrationPaused) ||
                         (it == ReaderAction.SLEEP_TIMER && SleepTimer.active())
                 },
-                isVisible = { it != ReaderAction.SLEEP_TIMER || narrating }
+                isVisible = { it != ReaderAction.SLEEP_TIMER }
             )
         )
-        sliderBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(24).toFloat()
-                setColor(Color.argb(224, 22, 29, 26))
-                setStroke(dp(1), Color.argb(80, 255, 255, 255))
-            }
-            setPadding(dp(16), dp(6), dp(16), dp(6))
-            elevation = dp(6).toFloat()
-        }
-        pageLabel = Ui.text(this, "", 12.5f, Color.WHITE, bold = true)
-        seek = SeekBar(this).apply {
-            max = (count - 1).coerceAtLeast(0)
-            progress = currentPage
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    if (fromUser && !updatingSeek) goTo(progress)
-                }
-
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {
-                    chrome.pauseHide()
-                }
-
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {
-                    chrome.keepVisible()
-                }
-            })
-        }
-        sliderBar.addView(seek, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        sliderBar.addView(pageLabel, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { marginStart = dp(12) })
-        root.addView(sliderBar, FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
-        ).apply { marginStart = dp(12); marginEnd = dp(12) })
-        chrome.attach(sliderBar)
+        narrationPanel = NarrationPanel(
+            this, root, false,
+            onPlayPause = { toggleNarration() },
+            onSleep = {
+                chrome.pauseHide()
+                SleepTimer.showDialog(this, false, { stopNarration() }) { chrome.keepVisible() }
+            },
+            onStop = { stopNarration() },
+            onRestart = { restartNarration() },
+            onClose = { panelOpen = false; stopNarration() }
+        )
         scrubber = ReaderScrubber(this, root) { fraction, finished ->
             val last = (source?.pageCount ?: 1) - 1
             val page = (fraction * last).roundToInt().coerceIn(0, last.coerceAtLeast(0))
             if (finished) chrome.keepVisible() else {
                 chrome.pauseHide()
+                narrationPage = page
                 if (page != currentPage) goTo(page)
+                narrationUiChanged()
             }
         }
         chrome.attach(scrubber.view)
@@ -269,10 +240,6 @@ class ComicReaderActivity : ComponentActivity() {
     private fun applyInsets() {
         if (!::chrome.isInitialized) return
         chrome.setInsets(insetTop, insetBottom)
-        (sliderBar.layoutParams as? FrameLayout.LayoutParams)?.let {
-            it.bottomMargin = insetBottom + dp(16 + 52 + 10)
-            sliderBar.layoutParams = it
-        }
     }
 
     private fun toggleBars() = chrome.toggle()
@@ -295,22 +262,21 @@ class ComicReaderActivity : ComponentActivity() {
 
     private fun showMenu(anchor: View) {
         chrome.pauseHide()
-        val entries = ArrayList<ReaderMenuEntry>()
-        entries += ReaderMenuEntry.Action(
-            if (narrating) tr("Stop reading aloud", "পড়া বন্ধ করুন") else tr("Read aloud (scans the page text)", "পড়ে শোনান (পৃষ্ঠার লেখা স্ক্যান করে)"),
-            { toggleNarration() },
-            { startActivity(Intent(this, VoiceSettingsActivity::class.java)) }
-        )
-        source?.pageCount?.let { count -> entries += ReaderMenuEntry.PageJump(count, currentPage) { goTo(it) } }
-        entries += ReaderMenuEntry.Action(tr("Rotate screen", "স্ক্রিন ঘোরান"), { rotate() })
-        entries += ReaderMenuEntry.Action(
-            if (KeepAwake.enabled(this)) tr("Keep screen awake ✓", "স্ক্রিন জাগিয়ে রাখুন ✓")
-            else tr("Keep screen awake", "স্ক্রিন জাগিয়ে রাখুন"),
-            { toggleKeepAwake() }
-        )
-        entries += ReaderMenuEntry.Action(tr("Share book", "বই শেয়ার করুন"), { bookUri?.let { BookSharing.share(this, it, bookName) } })
-        entries += ReaderMenuEntry.Action(tr("Download book", "বই ডাউনলোড"), { bookUri?.let { BookSharing.download(this, it, bookName) } })
-        entries += ReaderMenuEntry.Action(tr("Settings", "সেটিংস"), { startActivity(Intent(this, SettingsActivity::class.java)) })
+        val entries = ReaderMenus.build(this, ReaderMenus.Spec(
+            narrating = narrating,
+            onReadAloud = { if (narrating) stopNarration() else toggleNarration() },
+            onVoiceSettings = { startActivity(Intent(this, VoiceSettingsActivity::class.java)) },
+            pageCount = source?.pageCount ?: 0,
+            currentPage = currentPage,
+            onPage = { goTo(it) },
+            onSearch = null,
+            onRotate = { rotate() },
+            keepAwake = KeepAwake.enabled(this),
+            onKeepAwake = { toggleKeepAwake() },
+            onShare = { bookUri?.let { BookSharing.share(this, it, bookName) } },
+            onDownload = { bookUri?.let { BookSharing.download(this, it, bookName) } },
+            onSettings = { startActivity(Intent(this, SettingsActivity::class.java)) }
+        ))
         ReaderMenuPopup.show(this, anchor, entries) { chrome.keepVisible() }
     }
 
@@ -320,9 +286,43 @@ class ComicReaderActivity : ComponentActivity() {
     private var ttsReady = false
     private val ocrWorker = Executors.newSingleThreadExecutor()
 
+    private lateinit var narrationPanel: NarrationPanel
+    private var panelOpen = false
+    private var narrationPaused = false
+    private var narrationPage = 0
+
+    private fun narrationUiChanged() {
+        if (narrating) panelOpen = true
+        if (::narrationPanel.isInitialized) {
+            val count = source?.pageCount ?: 0
+            val text = tr("Page ${narrationPage + 1} of $count", "পৃষ্ঠা ${narrationPage + 1} / $count")
+            val fraction = if (count > 1) narrationPage / (count - 1f) else 0f
+            narrationPanel.update(if (panelOpen) (narrating && !narrationPaused) else null, text, fraction)
+            if (::chrome.isInitialized) chrome.bottomExtraDp = if (narrationPanel.isShowing) 88 else 0
+        }
+        if (::chrome.isInitialized) chrome.refresh()
+    }
+
+    private fun restartNarration() {
+        stopNarration()
+        narrating = true
+        narrationPaused = false
+        narrationUiChanged()
+        narratePage(currentPage, ++narrationRun, 0)
+    }
+
     private fun toggleNarration() {
-        if (narrating) {
-            stopNarration()
+        if (narrating && !narrationPaused) {
+            narrationPaused = true
+            narrationRun++
+            tts?.stop()
+            narrationUiChanged()
+            return
+        }
+        if (narrating && narrationPaused) {
+            narrationPaused = false
+            narrationUiChanged()
+            narratePage(narrationPage, ++narrationRun, 0)
             return
         }
         if (tts == null) {
@@ -342,7 +342,8 @@ class ComicReaderActivity : ComponentActivity() {
             return
         }
         narrating = true
-        chrome.refresh()
+        narrationPaused = false
+        narrationUiChanged()
         toast(tr(
             "Reading the text found on each page. Speech bubbles may be read imperfectly.",
             "প্রতিটি পৃষ্ঠায় পাওয়া লেখা পড়া হচ্ছে। স্পিচ বাবলের লেখা নিখুঁত নাও হতে পারে।"
@@ -354,10 +355,11 @@ class ComicReaderActivity : ComponentActivity() {
 
     private fun stopNarration() {
         narrating = false
+        narrationPaused = false
         narrateWhenReady = false
         narrationRun++
         tts?.stop()
-        if (::chrome.isInitialized) chrome.refresh()
+        narrationUiChanged()
     }
 
     private fun narratePage(page: Int, run: Int, emptyInARow: Int) {
@@ -492,7 +494,6 @@ class ComicReaderActivity : ComponentActivity() {
         }
         recycler.adapter = PageAdapter()
         (recycler.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(page, 0)
-        seek.layoutDirection = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         setPage(page)
     }
 
@@ -566,17 +567,11 @@ class ComicReaderActivity : ComponentActivity() {
         currentPage = page
         source?.pageCount?.let { ReadingProgress.set(this, bookKey, ReadingProgress.pageFraction(page, it), page) }
         updatePageLabel()
-        if (::seek.isInitialized && seek.progress != page) {
-            updatingSeek = true
-            seek.progress = page
-            updatingSeek = false
-        }
     }
 
     private fun updatePageLabel() {
         val count = source?.pageCount ?: return
         if (::scrubber.isInitialized) scrubber.setLabel(currentPage + 1, count)
-        if (::pageLabel.isInitialized) pageLabel.text = "${currentPage + 1} / $count"
     }
 
     private fun targetWidth(): Int {

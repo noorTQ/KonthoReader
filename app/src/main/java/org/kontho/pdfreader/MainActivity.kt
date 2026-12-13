@@ -2623,43 +2623,30 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun showReaderMenu(anchor: View) {
-        val bn = preferences.getString("app_language", "en") == "bn"
-        fun label(en: String, bnText: String) = if (bn) bnText else en
         mainHandler.removeCallbacks(hideReaderOverlaysRunnable)
         val keepScreenAwake = preferences.getBoolean(KEY_KEEP_SCREEN_AWAKE, false)
-        val entries = listOf(
-            ReaderMenuEntry.Action(label("Read aloud", "পড়ে শোনান"), { startReadAloud() }, { openVoiceSettings() }),
-            ReaderMenuEntry.PageJump(pageCount, currentPage) { showPage(it) },
-            ReaderMenuEntry.Action(label("Search in PDF…", "PDF-এ খুঁজুন…"), { startPdfSearch() }),
-            ReaderMenuEntry.Action(label("Rotate screen", "স্ক্রিন ঘোরান"), { rotateReaderScreen() }),
-            ReaderMenuEntry.Action(
-                label(
-                    if (keepScreenAwake) "Keep screen awake ✓" else "Keep screen awake",
-                    if (keepScreenAwake) "স্ক্রিন জাগিয়ে রাখুন ✓" else "স্ক্রিন জাগিয়ে রাখুন"
-                ),
-                {
-                    val enabled = !preferences.getBoolean(KEY_KEEP_SCREEN_AWAKE, false)
-                    preferences.edit().putBoolean(KEY_KEEP_SCREEN_AWAKE, enabled).apply()
-                    applyKeepScreenAwakeFlag()
-                    toast(
-                        if (bn) {
-                            if (enabled) "PDF খোলা থাকা অবস্থায় স্ক্রিন চালু থাকবে।"
-                            else "স্ক্রিন জাগিয়ে রাখার বিকল্প বন্ধ করা হয়েছে।"
-                        } else {
-                            if (enabled) "The screen will stay awake while a PDF is open."
-                            else "Keep screen awake is turned off."
-                        }
-                    )
-                }
-            ),
-            ReaderMenuEntry.Action(label("Share PDF", "PDF শেয়ার করুন"), { shareCurrentBook() }),
-            ReaderMenuEntry.Action(label("Print PDF", "PDF প্রিন্ট করুন"), { printCurrentBook() }),
-            ReaderMenuEntry.Action(label("Download PDF", "PDF ডাউনলোড"), { downloadCurrentBook() }),
-            ReaderMenuEntry.Action(label("Set current page as cover", "বর্তমান পৃষ্ঠাটি কভার করুন"), { saveCurrentPageAsCover() }),
-            ReaderMenuEntry.Action(label("Settings", "সেটিংস"), {
-                startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
-            })
-        )
+        val entries = ReaderMenus.build(this, ReaderMenus.Spec(
+            narrating = isNarrating,
+            onReadAloud = { startReadAloud() },
+            onVoiceSettings = { openVoiceSettings() },
+            pageCount = pageCount,
+            currentPage = currentPage,
+            onPage = { showPage(it) },
+            onSearch = { startPdfSearch() },
+            onRotate = { rotateReaderScreen() },
+            keepAwake = keepScreenAwake,
+            onKeepAwake = {
+                val enabled = !preferences.getBoolean(KEY_KEEP_SCREEN_AWAKE, false)
+                preferences.edit().putBoolean(KEY_KEEP_SCREEN_AWAKE, enabled).apply()
+                applyKeepScreenAwakeFlag()
+                toast(KeepAwake.message(this, enabled))
+            },
+            onShare = { shareCurrentBook() },
+            onPrint = { printCurrentBook() },
+            onDownload = { downloadCurrentBook() },
+            onCover = { saveCurrentPageAsCover() },
+            onSettings = { startActivity(Intent(this@MainActivity, SettingsActivity::class.java)) }
+        ))
         readerOptionsPopup = ReaderMenuPopup.show(this, anchor, entries) {
             readerOptionsPopup = null
             if (::readerMenuButton.isInitialized) {

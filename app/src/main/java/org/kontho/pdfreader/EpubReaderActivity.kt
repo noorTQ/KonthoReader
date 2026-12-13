@@ -532,10 +532,33 @@ class EpubReaderActivity : ComponentActivity() {
                         (it == ReaderAction.SLEEP_TIMER && SleepTimer.active()) ||
                         (it == ReaderAction.KEEP_AWAKE && KeepAwake.enabled(this))
                 },
-                isVisible = { it != ReaderAction.SLEEP_TIMER || narrating }
+                isVisible = { it != ReaderAction.SLEEP_TIMER }
             )
         )
+        narrationPanel = NarrationPanel(
+            this, root, true,
+            onPlayPause = { toggleNarration() },
+            onSleep = { showSleepTimer() },
+            onStop = { stopNarration() },
+            onRestart = { startNarration(fromStart = true) },
+            onClose = { panelOpen = false; stopNarration() }
+        )
         updateChapterLabel()
+    }
+
+    private lateinit var narrationPanel: NarrationPanel
+    private var panelOpen = false
+
+    private fun narrationUiChanged() {
+        if (narrating) panelOpen = true
+        if (::narrationPanel.isInitialized) {
+            val opened = book
+            val text = if (opened != null) tr("Chapter ${narrationChapter + 1} of ${opened.spine.size}", "অধ্যায় ${narrationChapter + 1} / ${opened.spine.size}") else ""
+            val fraction = if (narrationSegments.isEmpty()) 0f else narrationIndex / narrationSegments.size.toFloat()
+            narrationPanel.update(if (panelOpen) (narrating && !narrationPaused) else null, text, fraction)
+            if (::chrome.isInitialized) chrome.bottomExtraDp = if (narrationPanel.isShowing) 88 else 0
+        }
+        if (::chrome.isInitialized) chrome.refresh()
     }
 
     private fun applyInsets() {
@@ -704,29 +727,27 @@ class EpubReaderActivity : ComponentActivity() {
 
     private fun showMenu(anchor: View) {
         chrome.pauseHide()
-        val entries = listOf(
-            ReaderMenuEntry.Action(
-                if (narrating) tr("Stop reading aloud", "পড়া বন্ধ করুন") else tr("Read aloud", "পড়ে শোনান"),
-                { if (narrating) stopNarration() else startNarration(fromStart = false) },
-                { startActivity(Intent(this, VoiceSettingsActivity::class.java)) }
-            ),
-            ReaderMenuEntry.Action(tr("Go to chapter", "অধ্যায়ে যান"), { showContents() }),
-            ReaderMenuEntry.Action(tr("Search in book…", "বইয়ে খুঁজুন…"), { startBookSearch() }),
-            ReaderMenuEntry.Action(tr("Rotate screen", "স্ক্রিন ঘোরান"), { rotate() }),
-            ReaderMenuEntry.Action(
-                if (KeepAwake.enabled(this)) tr("Keep screen awake ✓", "স্ক্রিন জাগিয়ে রাখুন ✓")
-                else tr("Keep screen awake", "স্ক্রিন জাগিয়ে রাখুন"),
-                { toggleKeepAwake() }
-            ),
-            ReaderMenuEntry.Action(
+        val pages = pageCountEstimate()
+        val entries = ReaderMenus.build(this, ReaderMenus.Spec(
+            narrating = narrating,
+            onReadAloud = { if (narrating) stopNarration() else startNarration(fromStart = false) },
+            onVoiceSettings = { startActivity(Intent(this, VoiceSettingsActivity::class.java)) },
+            pageCount = pages,
+            currentPage = (globalFraction() * (pages - 1)).toInt().coerceIn(0, pages - 1),
+            onPage = { p -> seekTo(if (pages <= 1) 0f else p / (pages - 1f)) },
+            onSearch = { startBookSearch() },
+            onRotate = { rotate() },
+            keepAwake = KeepAwake.enabled(this),
+            onKeepAwake = { toggleKeepAwake() },
+            extras = listOf(ReaderMenuEntry.Action(
                 if (continuous) tr("Continuous scrolling: On", "নিরবচ্ছিন্ন স্ক্রল: চালু")
                 else tr("Continuous scrolling: Off", "নিরবচ্ছিন্ন স্ক্রল: বন্ধ"),
                 { toggleContinuous() }
-            ),
-            ReaderMenuEntry.Action(tr("Share book", "বই শেয়ার করুন"), { bookUri?.let { BookSharing.share(this, it, bookName) } }),
-            ReaderMenuEntry.Action(tr("Download book", "বই ডাউনলোড"), { bookUri?.let { BookSharing.download(this, it, bookName) } }),
-            ReaderMenuEntry.Action(tr("Settings", "সেটিংস"), { startActivity(Intent(this, SettingsActivity::class.java)) })
-        )
+            )),
+            onShare = { bookUri?.let { BookSharing.share(this, it, bookName) } },
+            onDownload = { bookUri?.let { BookSharing.download(this, it, bookName) } },
+            onSettings = { startActivity(Intent(this, SettingsActivity::class.java)) }
+        ))
         ReaderMenuPopup.show(this, anchor, entries) { chrome.keepVisible() }
     }
 
@@ -861,7 +882,7 @@ class EpubReaderActivity : ComponentActivity() {
             narrating && narrationPaused -> resumeNarration()
             else -> startNarration(fromStart = false)
         }
-        chrome.refresh()
+        narrationUiChanged()
     }
 
     private fun ensureSpeech(): Boolean {
@@ -908,7 +929,7 @@ class EpubReaderActivity : ComponentActivity() {
         narrating = true
         narrationPaused = false
         speakFrom(narrationIndex)
-        chrome.refresh()
+        narrationUiChanged()
     }
 
     private fun speakFrom(start: Int) {
@@ -989,7 +1010,7 @@ class EpubReaderActivity : ComponentActivity() {
             continueWithChapter(narrationChapter + 1)
         } else {
             narrating = false
-            chrome.refresh()
+            narrationUiChanged()
         }
     }
 
@@ -1015,13 +1036,13 @@ class EpubReaderActivity : ComponentActivity() {
         if (!narrating) return
         narrationPaused = true
         silence()
-        chrome.refresh()
+        narrationUiChanged()
     }
 
     private fun resumeNarration() {
         narrationPaused = false
         speakFrom(narrationIndex)
-        chrome.refresh()
+        narrationUiChanged()
     }
 
     private fun stopNarration() {
@@ -1029,7 +1050,7 @@ class EpubReaderActivity : ComponentActivity() {
         narrationPaused = false
         narrateWhenLoaded = false
         silence()
-        if (::chrome.isInitialized) chrome.refresh()
+        if (::chrome.isInitialized) narrationUiChanged()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
