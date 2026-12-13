@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.kontho.pdfreader
 
+import kotlin.math.roundToInt
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -43,6 +44,7 @@ class ComicReaderActivity : ComponentActivity() {
     private var bookKey = ""
     private var bookName = ""
     private var mode = MODE_LTR
+    private lateinit var scrubber: ReaderScrubber
     private var currentPage = 0
     private var updatingSeek = false
 
@@ -251,6 +253,15 @@ class ComicReaderActivity : ComponentActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM
         ).apply { marginStart = dp(12); marginEnd = dp(12) })
         chrome.attach(sliderBar)
+        scrubber = ReaderScrubber(this, root) { fraction, finished ->
+            val last = (source?.pageCount ?: 1) - 1
+            val page = (fraction * last).roundToInt().coerceIn(0, last.coerceAtLeast(0))
+            if (finished) chrome.keepVisible() else {
+                chrome.pauseHide()
+                if (page != currentPage) goTo(page)
+            }
+        }
+        chrome.attach(scrubber.view)
         applyInsets()
         updatePageLabel()
     }
@@ -564,6 +575,7 @@ class ComicReaderActivity : ComponentActivity() {
 
     private fun updatePageLabel() {
         val count = source?.pageCount ?: return
+        if (::scrubber.isInitialized) scrubber.setLabel(currentPage + 1, count)
         if (::pageLabel.isInitialized) pageLabel.text = "${currentPage + 1} / $count"
     }
 
