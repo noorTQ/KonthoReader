@@ -1,8 +1,0 @@
--keep class com.tom_roush.** { *; }
--keep class org.bouncycastle.** { *; }
--keep class com.github.junrar.** { *; }
--keep class com.k2fsa.sherpa.onnx.** { *; }
--keep class cz.adaptech.tesseract4android.** { *; }
--keep class com.googlecode.tesseract.** { *; }
--keepclasseswithmembernames class * { native <methods>; }
--dontwarn **
