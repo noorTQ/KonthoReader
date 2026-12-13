@@ -60,8 +60,8 @@ android {
         applicationId = "org.kontho.pdfreader"
         minSdk = 23
         targetSdk = 36
-        versionCode = 45
-        versionName = "0.12.1"
+        versionCode = 47
+        versionName = "0.12.3"
         manifestPlaceholders["appLabel"] = "Kontho PDF Reader"
 
         ndk {
@@ -97,7 +97,9 @@ android {
             manifestPlaceholders["appLabel"] = "Kontho Test"
         }
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (releaseSigningReady) {
                 signingConfig = signingConfigs.getByName("release")
             }

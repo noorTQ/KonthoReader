@@ -1514,7 +1514,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                             val requestedPage = coverPageFor(book.uri).coerceIn(0, renderer.pageCount - 1)
                             renderer.openPage(requestedPage).use { page ->
 
-                                val scale = minOf(360f / page.width, 520f / page.height)
+                                val thumbScale = DeviceMemory.scale(this)
+                                val scale = minOf(360f * thumbScale / page.width, 520f * thumbScale / page.height)
                                 val width = (page.width * scale).roundToInt().coerceAtLeast(1)
                                 val height = (page.height * scale).roundToInt().coerceAtLeast(1)
                                 val thumbnail = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -2351,10 +2352,11 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         if (index !in pageImages.indices || generation != readerGeneration) return
         if (pageBitmaps[index]?.isRecycled == false || !queuedPageRenders.add(index)) return
         val dimensions = pageDimensions.getOrNull(index) ?: return
-        val targetWidth = minOf(1500, maxOf(850, (basePageWidthPx * zoomScale.coerceAtMost(1.5f)).roundToInt()))
+        val memoryScale = DeviceMemory.scale(this)
+        val targetWidth = (minOf(1500, maxOf(850, (basePageWidthPx * zoomScale.coerceAtMost(1.5f)).roundToInt())) * memoryScale).roundToInt()
         val scale = minOf(
             targetWidth.toFloat() / dimensions.first,
-            2500f / dimensions.second
+            2500f * memoryScale / dimensions.second
         )
         val width = (dimensions.first * scale).roundToInt().coerceAtLeast(1)
         val height = (dimensions.second * scale).roundToInt().coerceAtLeast(1)
@@ -2403,12 +2405,19 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private val keepPagesAround by lazy { if (DeviceMemory.isLow(this)) 1 else 2 }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) trimReaderBitmaps()
+    }
+
     private fun trimReaderBitmaps() {
         if (!::readerScroll.isInitialized) return
         val iterator = pageBitmaps.entries.iterator()
         while (iterator.hasNext()) {
             val entry = iterator.next()
-            if (kotlin.math.abs(entry.key - currentPage) > 2) {
+            if (kotlin.math.abs(entry.key - currentPage) > keepPagesAround) {
                 if (entry.key in pageImages.indices) pageImages[entry.key].setImageDrawable(null)
                 if (!entry.value.isRecycled) entry.value.recycle()
                 iterator.remove()
@@ -2592,19 +2601,89 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     .setOnCancelListener { showReaderOverlays() }
                     .show()
             } else {
-                val labels = comments.map { c ->
-                    val head = tr("Page ${c.page + 1}", "পৃষ্ঠা ${c.page + 1}") + if (c.author.isNotEmpty()) " · ${c.author}" else ""
-                    val quote = if (c.quote.isNotEmpty()) "\n“${c.quote}”" else ""
-                    "$head$quote\n${c.text}"
-                }.toTypedArray()
-                KDialog(this)
-                    .setTitle(tr("Comments (${comments.size})", "মন্তব্য (${comments.size})"))
-                    .setSingleChoiceItems(labels, -1) { _, which -> showPage(comments[which].page); showReaderOverlays() }
-                    .setNegativeButton(tr("Close", "বন্ধ")) { _, _ -> showReaderOverlays() }
-                    .setOnCancelListener { showReaderOverlays() }
-                    .show()
+                showCommentList(comments)
             }
         }
+    }
+
+    private fun showCommentList(comments: List<PdfExtras.Comment>) {
+        val palette = Ui.palette(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        var dialog: android.app.Dialog? = null
+        comments.forEach { c ->
+            val head = tr("Page ${c.page + 1}", "পৃষ্ঠা ${c.page + 1}") + if (c.author.isNotEmpty()) " · ${c.author}" else ""
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(Ui.dp(this@MainActivity, 14), Ui.dp(this@MainActivity, 12), Ui.dp(this@MainActivity, 14), Ui.dp(this@MainActivity, 12))
+                background = Ui.rippleShape(palette.surfaceAlt, Ui.dp(this@MainActivity, 14).toFloat(), palette.ripple)
+                isClickable = true
+                isFocusable = true
+            }
+            row.addView(Ui.text(this, head, 13f, palette.accent, bold = true))
+            var truncated = false
+            if (c.quote.isNotEmpty()) {
+                val quote = Ui.text(this, "“${c.quote}”", 14f, palette.text).apply {
+                    maxLines = 3
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setLineSpacing(0f, 1.1f)
+                }
+                row.addView(quote, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Ui.dp(this@MainActivity, 4) })
+                if (c.quote.length > 110) truncated = true
+            }
+            if (c.text.isNotEmpty()) {
+                val note = Ui.text(this, c.text, 15f, palette.text, bold = true).apply {
+                    maxLines = 4
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setLineSpacing(0f, 1.1f)
+                }
+                row.addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Ui.dp(this@MainActivity, 4) })
+                if (c.text.length > 150 || c.text.count { it == '\n' } >= 4) truncated = true
+            }
+            val more = Ui.text(this, tr("Read full comment", "পুরো মন্তব্য পড়ুন"), 13f, palette.accent, bold = true).apply {
+                setPadding(0, Ui.dp(this@MainActivity, 8), Ui.dp(this@MainActivity, 12), Ui.dp(this@MainActivity, 4))
+                isClickable = true
+                setOnClickListener {
+                    dialog?.dismiss()
+                    showCommentDetail(comments, c)
+                }
+            }
+            row.addView(more)
+            row.setOnClickListener {
+                dialog?.dismiss()
+                showPage(c.page)
+                showReaderOverlays()
+            }
+            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Ui.dp(this@MainActivity, 6) })
+        }
+        dialog = KDialog(this)
+            .setTitle(tr("Comments (${comments.size})", "মন্তব্য (${comments.size})"))
+            .setView(list)
+            .setNegativeButton(tr("Close", "বন্ধ")) { _, _ -> showReaderOverlays() }
+            .setOnCancelListener { showReaderOverlays() }
+            .show()
+    }
+
+    private fun showCommentDetail(comments: List<PdfExtras.Comment>, c: PdfExtras.Comment) {
+        val palette = Ui.palette(this)
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (c.quote.isNotEmpty()) {
+            box.addView(Ui.text(this, "“${c.quote}”", 14.5f, palette.text).apply {
+                setLineSpacing(0f, 1.15f)
+                setTextIsSelectable(true)
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Ui.dp(this@MainActivity, 12) })
+        }
+        box.addView(Ui.text(this, c.text.ifEmpty { tr("(no note)", "(কোনো নোট নেই)") }, 16f, palette.text, bold = true).apply {
+            setLineSpacing(0f, 1.2f)
+            setTextIsSelectable(true)
+        })
+        val head = tr("Page ${c.page + 1}", "পৃষ্ঠা ${c.page + 1}") + if (c.author.isNotEmpty()) " · ${c.author}" else ""
+        KDialog(this)
+            .setTitle(head)
+            .setView(box)
+            .setPositiveButton(tr("Go to page", "পৃষ্ঠায় যান")) { _, _ -> showPage(c.page); showReaderOverlays() }
+            .setNegativeButton(tr("Back", "ফিরে যান")) { _, _ -> showCommentList(comments) }
+            .setOnCancelListener { showCommentList(comments) }
+            .show()
     }
 
     private fun downloadCurrentBook() {
@@ -3403,8 +3482,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         val dimensions = pageDimensions.getOrNull(pageIndex)
             ?: throw IOException("Page dimensions are not ready.")
 
-        val maxWidth = 1600
-        val maxHeight = 2500
+        val ocrScale = DeviceMemory.scale(this)
+        val maxWidth = (1600 * ocrScale).toInt()
+        val maxHeight = (2500 * ocrScale).toInt()
         val scale = minOf(
             maxWidth.toFloat() / dimensions.first,
             maxHeight.toFloat() / dimensions.second
