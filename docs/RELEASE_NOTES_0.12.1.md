@@ -1,4 +1,4 @@
-## Kontho PDF Reader 0.12.0
+## Kontho PDF Reader 0.12.1
 
 - **One reader experience.** PDF, EPUB, Word, text and comics now share the same ⋮ menu (same order and wording: Read aloud, Go to page, Search, Rotate, Keep screen awake, Share, Download, Settings).
 - **Same read-aloud player everywhere.** EPUB, Word and comics get the PDF's player panel with play/pause, sleep timer, stop, restart and close. Comics can now pause and resume.
