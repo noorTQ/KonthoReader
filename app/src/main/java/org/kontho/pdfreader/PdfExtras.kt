@@ -82,7 +82,7 @@ object PdfExtras {
                                 RectF(rect.lowerLeftX, height - rect.upperRightY, rect.upperRightX, height - rect.lowerLeftY)
                             )
                             stripper.extractRegions(page)
-                            stripper.getTextForRegion("r").replace(Regex("\\s+"), " ").trim().take(160)
+                            stripper.getTextForRegion("r").replace(Regex("\\s+"), " ").trim().take(1000)
                         } catch (_: Exception) {
                             ""
                         }
