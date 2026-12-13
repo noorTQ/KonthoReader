@@ -2585,12 +2585,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 toast(tr("Could not read this PDF's comments.", "এই PDF-এর মন্তব্য পড়া যায়নি।"))
                 showReaderOverlays()
             } else if (comments.isEmpty()) {
-                KDialog(this)
-                    .setTitle(tr("Comments", "মন্তব্য"))
-                    .setMessage(tr("This PDF has no comments in it.", "এই PDF-এ কোনো মন্তব্য নেই।"))
-                    .setPositiveButton(tr("OK", "ঠিক আছে")) { _, _ -> showReaderOverlays() }
-                    .setOnCancelListener { showReaderOverlays() }
-                    .show()
+                CommentsUi.showEmpty(this) { showReaderOverlays() }
             } else {
                 showCommentList(comments)
             }
@@ -2598,86 +2593,11 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun showCommentList(comments: List<PdfExtras.Comment>) {
-        val palette = Ui.palette(this)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        var dialog: android.app.Dialog? = null
-        comments.forEach { c ->
+        val items = comments.map { c ->
             val head = tr("Page ${c.page + 1}", "পৃষ্ঠা ${c.page + 1}") + if (c.author.isNotEmpty()) " · ${c.author}" else ""
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(Ui.dp(this@MainActivity, 14), Ui.dp(this@MainActivity, 12), Ui.dp(this@MainActivity, 14), Ui.dp(this@MainActivity, 12))
-                background = Ui.rippleShape(palette.surfaceAlt, Ui.dp(this@MainActivity, 14).toFloat(), palette.ripple)
-                isClickable = true
-                isFocusable = true
-            }
-            row.addView(Ui.text(this, head, 13f, palette.accent, bold = true))
-            if (c.quote.isNotEmpty()) {
-                val quote = Ui.text(this, "“${c.quote}”", 14f, palette.text).apply {
-                    maxLines = 3
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setLineSpacing(0f, 1.1f)
-                }
-                row.addView(quote, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Ui.dp(this@MainActivity, 4) })
-            }
-            if (c.text.isNotEmpty()) {
-                val note = Ui.text(this, c.text, 15f, palette.text, bold = true).apply {
-                    maxLines = 4
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setLineSpacing(0f, 1.1f)
-                }
-                row.addView(note, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Ui.dp(this@MainActivity, 4) })
-            }
-            val more = Ui.text(this, tr("Open", "খুলুন"), 13.5f, palette.onAccent, bold = true).apply {
-                gravity = android.view.Gravity.CENTER
-                setPadding(Ui.dp(this@MainActivity, 18), Ui.dp(this@MainActivity, 8), Ui.dp(this@MainActivity, 18), Ui.dp(this@MainActivity, 8))
-                background = Ui.rippleShape(palette.accent, Ui.dp(this@MainActivity, 14).toFloat(), 0x33FFFFFF)
-                isClickable = true
-                isFocusable = true
-                setOnClickListener {
-                    dialog?.dismiss()
-                    showCommentDetail(comments, c)
-                }
-            }
-            row.addView(more, LinearLayout.LayoutParams(-2, -2).apply {
-                gravity = android.view.Gravity.END
-                topMargin = Ui.dp(this@MainActivity, 8)
-            })
-            row.setOnClickListener {
-                dialog?.dismiss()
-                showPage(c.page)
-                showReaderOverlays()
-            }
-            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Ui.dp(this@MainActivity, 6) })
+            CommentsUi.Item(head, c.quote, c.text) { showPage(c.page); showReaderOverlays() }
         }
-        dialog = KDialog(this)
-            .setTitle(tr("Comments (${comments.size})", "মন্তব্য (${comments.size})"))
-            .setView(list)
-            .setNegativeButton(tr("Close", "বন্ধ")) { _, _ -> showReaderOverlays() }
-            .setOnCancelListener { showReaderOverlays() }
-            .show()
-    }
-
-    private fun showCommentDetail(comments: List<PdfExtras.Comment>, c: PdfExtras.Comment) {
-        val palette = Ui.palette(this)
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        if (c.quote.isNotEmpty()) {
-            box.addView(Ui.text(this, "“${c.quote}”", 14.5f, palette.text).apply {
-                setLineSpacing(0f, 1.15f)
-                setTextIsSelectable(true)
-            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = Ui.dp(this@MainActivity, 12) })
-        }
-        box.addView(Ui.text(this, c.text.ifEmpty { tr("(no note)", "(কোনো নোট নেই)") }, 16f, palette.text, bold = true).apply {
-            setLineSpacing(0f, 1.2f)
-            setTextIsSelectable(true)
-        })
-        val head = tr("Page ${c.page + 1}", "পৃষ্ঠা ${c.page + 1}") + if (c.author.isNotEmpty()) " · ${c.author}" else ""
-        KDialog(this)
-            .setTitle(head)
-            .setView(box)
-            .setPositiveButton(tr("Go to page", "পৃষ্ঠায় যান")) { _, _ -> showPage(c.page); showReaderOverlays() }
-            .setNegativeButton(tr("Back", "ফিরে যান")) { _, _ -> showCommentList(comments) }
-            .setOnCancelListener { showCommentList(comments) }
-            .show()
+        CommentsUi.show(this, items) { showReaderOverlays() }
     }
 
     private fun downloadCurrentBook() {

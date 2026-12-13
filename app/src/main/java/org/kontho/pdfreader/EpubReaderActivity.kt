@@ -516,7 +516,7 @@ class EpubReaderActivity : ComponentActivity() {
         actions[ReaderAction.THEME] = { showTheme() }
         actions[ReaderAction.BOOKMARKS] = { showBookmarks() }
         actions[ReaderAction.NOTES] = { openBookNotes() }
-        if (docComments.isNotEmpty()) actions[ReaderAction.COMMENTS] = { showDocComments() }
+        actions[ReaderAction.COMMENTS] = { showDocComments() }
         actions[ReaderAction.SLEEP_TIMER] = { showSleepTimer() }
         actions[ReaderAction.DIRECTION] = { showDirectionDialog() }
         actions[ReaderAction.KEEP_AWAKE] = { toggleKeepAwake() }
@@ -588,21 +588,18 @@ class EpubReaderActivity : ComponentActivity() {
 
     private fun showDocComments() {
         chrome.pauseHide()
-        val labels = docComments.map { c ->
+        if (docComments.isEmpty()) {
+            CommentsUi.showEmpty(this) { chrome.keepVisible() }
+            return
+        }
+        val items = docComments.map { c ->
             val who = listOf(c.author, c.date).filter { it.isNotBlank() }.joinToString(" · ")
-            "💬 ${c.number}" + (if (who.isNotEmpty()) " · $who" else "") + "\n" + Bookmarks.snippet(c.text, 200)
-        }.toTypedArray()
-        KDialog(this)
-            .setTitle(tr("Comments (${docComments.size})", "মন্তব্য (${docComments.size})"))
-            .setSingleChoiceItems(labels, -1) { dialog, which ->
-                dialog.dismiss()
-                val c = docComments[which]
+            CommentsUi.Item("💬 ${c.number}" + (if (who.isNotEmpty()) " · $who" else ""), "", c.text) {
                 goToChapter(c.chapter, c.anchor)
                 chrome.keepVisible()
             }
-            .setNegativeButton(tr("Close", "বন্ধ")) { _, _ -> chrome.keepVisible() }
-            .setOnCancelListener { chrome.keepVisible() }
-            .show()
+        }
+        CommentsUi.show(this, items) { chrome.keepVisible() }
     }
 
     private fun openBookNotes() {
