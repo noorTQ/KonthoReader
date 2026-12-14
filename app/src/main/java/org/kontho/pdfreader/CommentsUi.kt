@@ -21,19 +21,25 @@ object CommentsUi {
             .show()
     }
 
-    fun show(context: Context, items: List<Item>, onClosed: () -> Unit) {
+    fun show(context: Context, items: List<Item>, focus: Item? = null, onClosed: () -> Unit) {
         val palette = Ui.palette(context)
         fun dp(v: Int) = Ui.dp(context, v)
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         var dialog: Dialog? = null
+        var focusRow: LinearLayout? = null
         items.forEach { item ->
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), dp(12), dp(14), dp(12))
-                background = Ui.rippleShape(palette.surfaceAlt, dp(14).toFloat(), palette.ripple)
+                background = if (item === focus) {
+                    Ui.rippleShape(palette.accentSoft, dp(14).toFloat(), palette.ripple, palette.accent, dp(1))
+                } else {
+                    Ui.rippleShape(palette.surfaceAlt, dp(14).toFloat(), palette.ripple)
+                }
                 isClickable = true
                 isFocusable = true
             }
+            if (item === focus) focusRow = row
             row.addView(Ui.text(context, item.head, 13f, palette.accent, bold = true))
             if (item.quote.isNotEmpty()) {
                 row.addView(
@@ -82,6 +88,20 @@ object CommentsUi {
             .setNegativeButton(tr(context, "Close", "বন্ধ")) { _, _ -> onClosed() }
             .setOnCancelListener { onClosed() }
             .show()
+        focusRow?.let { target ->
+            target.post {
+                var y = 0
+                var node: android.view.View = target
+                var scroller: android.widget.ScrollView? = null
+                while (true) {
+                    y += node.top
+                    val parent = node.parent as? android.view.View ?: break
+                    if (parent is android.widget.ScrollView) { scroller = parent; break }
+                    node = parent
+                }
+                scroller?.scrollTo(0, (y - dp(12)).coerceAtLeast(0))
+            }
+        }
     }
 
     fun showDetail(context: Context, items: List<Item>, item: Item, onClosed: () -> Unit) {
@@ -106,8 +126,8 @@ object CommentsUi {
             .setTitle(item.head)
             .setView(box)
             .setPositiveButton(tr(context, "Go to place", "জায়গায় যান")) { _, _ -> item.go() }
-            .setNegativeButton(tr(context, "Back", "ফিরে যান")) { _, _ -> show(context, items, onClosed) }
-            .setOnCancelListener { show(context, items, onClosed) }
+            .setNegativeButton(tr(context, "Back", "ফিরে যান")) { _, _ -> show(context, items, item, onClosed) }
+            .setOnCancelListener { show(context, items, item, onClosed) }
             .show()
     }
 }
