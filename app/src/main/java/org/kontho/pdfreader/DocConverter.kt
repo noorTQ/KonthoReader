@@ -27,7 +27,7 @@ object DocConverter {
         val extension = BookFormats.extensionOf(name)
         val source = ArchiveCache.fileFor(context, uri, extension, progress)
         val key = BookFormats.key(uri) + "-" + source.length() + "-" + source.lastModified()
-        val target = File(ArchiveCache.dir(context), "$key.conv2.epub")
+        val target = File(ArchiveCache.dir(context), "$key.conv3.epub")
         if (target.isFile && target.length() > 0) {
             target.setLastModified(System.currentTimeMillis())
             return target
@@ -412,7 +412,7 @@ object DocConverter {
                             val raw = rawComments[cid]
                             if (raw != null) {
                                 val number = foundComments.size + paragraphRefs.size + 1
-                                runs.append("<sup id=\"kc").append(number).append("\">[\uD83D\uDCAC").append(number).append("]</sup>")
+                                runs.append("<a href=\"kontho-comment:").append(number).append("\" style=\"text-decoration:none;color:inherit\"><sup id=\"kc").append(number).append("\">[\uD83D\uDCAC").append(number).append("]</sup></a>")
                                 paragraphRefs += cid to number
                             }
                         }
