@@ -21,7 +21,7 @@ object CommentsUi {
             .show()
     }
 
-    fun show(context: Context, items: List<Item>, onClosed: () -> Unit, focus: Item? = null) {
+    fun show(context: Context, items: List<Item>, focus: Item? = null, onClosed: () -> Unit) {
         val palette = Ui.palette(context)
         fun dp(v: Int) = Ui.dp(context, v)
         val list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
@@ -126,8 +126,8 @@ object CommentsUi {
             .setTitle(item.head)
             .setView(box)
             .setPositiveButton(tr(context, "Go to place", "জায়গায় যান")) { _, _ -> item.go() }
-            .setNegativeButton(tr(context, "Back", "ফিরে যান")) { _, _ -> show(context, items, onClosed, item) }
-            .setOnCancelListener { show(context, items, onClosed, item) }
+            .setNegativeButton(tr(context, "Back", "ফিরে যান")) { _, _ -> show(context, items, item, onClosed) }
+            .setOnCancelListener { show(context, items, item, onClosed) }
             .show()
     }
 }
