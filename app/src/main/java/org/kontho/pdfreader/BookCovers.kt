@@ -20,6 +20,8 @@ object BookCovers {
                 when (extension) {
                     "txt" -> CoverPage.render(title, textParagraphs(file), maxWidth, maxHeight)
                     "docx" -> CoverPage.render(title, docxParagraphs(file), maxWidth, maxHeight)
+                    "csv", "tsv" -> CoverPage.render(title, csvLines(file, extension), maxWidth, maxHeight)
+                    "xlsx" -> CoverPage.render(title, emptyList(), maxWidth, maxHeight)
                     "epub" -> epubCover(file)?.let { decode(it, maxWidth, maxHeight) }
                         ?: CoverPage.render(title, epubParagraphs(file), maxWidth, maxHeight)
                     else -> comicCover(file)?.let { decode(it, maxWidth, maxHeight) }
@@ -28,6 +30,17 @@ object BookCovers {
         } catch (_: Throwable) {
             null
         }
+    }
+
+    private fun csvLines(file: File, extension: String): List<String> {
+        val head = file.inputStream().use { input ->
+            val buffer = ByteArray(16 * 1024)
+            buffer.copyOf(input.read(buffer).coerceAtLeast(0))
+        }
+        val text = DocConverter.decodeText(head)
+        return SheetConverter.parseCsv(text, SheetConverter.detectDelimiter(text, extension), 12)
+            .map { row -> row.filter { it.isNotBlank() }.joinToString(" · ") }
+            .filter { it.isNotBlank() }
     }
 
     private fun textParagraphs(file: File): List<String> {

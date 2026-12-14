@@ -5,7 +5,7 @@ class AboutActivity : PageActivity() {
     override fun pageTitle() = t("About Kontho", "কণ্ঠ পরিচিতি")
 
     override fun build() {
-        paragraph("কণ্ঠ · Kontho PDF Reader", bold = true).textSize = 20f
+        paragraph("কণ্ঠ · Kontho Reader", bold = true).textSize = 20f
         paragraph(t("Version ${versionName()}", "সংস্করণ ${versionName()}"), muted = true)
         paragraph(t(
             "Read PDFs, EPUB books and comics (CBZ, CBR), use Bengali, English and Arabic text scan on PDFs, and listen through your phone's voices.",
@@ -15,11 +15,11 @@ class AboutActivity : PageActivity() {
 
         section(t("LICENSE AND CREDITS", "লাইসেন্স ও কৃতজ্ঞতা"))
         paragraph(t(
-            "Kontho PDF Reader is free software under the GNU General Public License v3 or later. You may use, study, share and change it; versions you share must stay open under the same license.\n\n" +
+            "Kontho Reader is free software under the GNU General Public License v3 or later. You may use, study, share and change it; versions you share must stay open under the same license.\n\n" +
                 "It uses AndroidX, PdfBox-Android, Tesseract (via Tesseract4Android), sherpa-onnx with ONNX Runtime, Bouncy Castle and Material icons, all under permissive licenses, plus Tesseract language data (Apache-2.0). Reading CBR comics uses the junrar library (UnRAR license).\n\n" +
                 "The optional offline Bangla voice is Meta MMS-TTS (CC BY-NC 4.0, non-commercial). Azure voices need your own Microsoft key.\n\n" +
                 "Source code and full notices are on GitHub.",
-            "কণ্ঠ PDF Reader একটি মুক্ত সফটওয়্যার, GNU General Public License v3 বা পরবর্তী সংস্করণের অধীনে। আপনি এটি ব্যবহার, অধ্যয়ন, শেয়ার ও পরিবর্তন করতে পারেন; শেয়ার করা সংস্করণ একই লাইসেন্সে উন্মুক্ত থাকতে হবে।\n\n" +
+            "কণ্ঠ Reader একটি মুক্ত সফটওয়্যার, GNU General Public License v3 বা পরবর্তী সংস্করণের অধীনে। আপনি এটি ব্যবহার, অধ্যয়ন, শেয়ার ও পরিবর্তন করতে পারেন; শেয়ার করা সংস্করণ একই লাইসেন্সে উন্মুক্ত থাকতে হবে।\n\n" +
                 "এতে AndroidX, PdfBox-Android, Tesseract (Tesseract4Android হয়ে), sherpa-onnx ও ONNX Runtime, Bouncy Castle এবং Material আইকন ব্যবহার হয়েছে, সবই উদার লাইসেন্সে; সঙ্গে Tesseract ভাষা ডেটা (Apache-2.0)। CBR কমিক পড়তে junrar লাইব্রেরি (UnRAR লাইসেন্স) ব্যবহার হয়।\n\n" +
                 "ঐচ্ছিক অফলাইন বাংলা কণ্ঠ Meta MMS-TTS (CC BY-NC 4.0, অবাণিজ্যিক)। Azure কণ্ঠের জন্য আপনার নিজের Microsoft কী লাগে।\n\n" +
                 "সোর্স কোড ও পূর্ণ বিবরণ GitHub-এ আছে।"

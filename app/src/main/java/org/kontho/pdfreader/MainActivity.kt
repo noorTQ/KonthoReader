@@ -327,7 +327,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
             val apkUrl = result.apkDownloadUrl
             AlertDialog.Builder(this)
-                .setTitle("কণ্ঠ · Kontho PDF Reader update")
+                .setTitle("কণ্ঠ · Kontho Reader update")
                 .setMessage(
                     "A newer version (${result.latestVersion}) is available. " +
                         "You have ${result.installedVersion}. Your default browser will open the APK download so you can save it in your Downloads folder."
@@ -484,13 +484,13 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.kontho_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "কণ্ঠ · Kontho PDF Reader logo"
+            contentDescription = "কণ্ঠ · Kontho Reader logo"
         }
         header.addView(logo, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(12) })
 
         val titleColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         titleColumn.addView(Ui.text(this, "কণ্ঠ", 24f, palette.accent, bold = true).apply { maxLines = 1 })
-        titleColumn.addView(Ui.text(this, "KONTHO PDF READER", 10f, palette.textMuted).apply {
+        titleColumn.addView(Ui.text(this, "KONTHO READER", 10f, palette.textMuted).apply {
             letterSpacing = 0.16f
             maxLines = 1
         })
@@ -900,6 +900,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         "epub" -> "epub"
         "docx" -> "docx"
         "txt" -> "txt"
+        "csv", "tsv", "xlsx" -> "sheet"
         "cbz", "cbr" -> "comic"
         else -> "other"
     }
@@ -929,6 +930,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             "epub" -> "EPUB"
             "docx" -> tr("Word", "ওয়ার্ড")
             "txt" -> tr("Text", "টেক্সট")
+            "sheet" -> tr("Sheets", "স্প্রেডশিট")
             else -> tr("Comics", "কমিক")
         }
         kind.startsWith(LibraryFilter.COLLECTION_PREFIX) -> "📚 " + kind.removePrefix(LibraryFilter.COLLECTION_PREFIX)
@@ -999,7 +1001,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         heading(tr("Show", "দেখান"))
         val kinds = ArrayList<String>()
         kinds += listOf(LibraryFilter.ALL, LibraryFilter.FAVOURITES, LibraryFilter.IN_PROGRESS, LibraryFilter.UNREAD, LibraryFilter.FINISHED)
-        kinds += listOf("pdf", "epub", "docx", "txt", "comic").map { LibraryFilter.FORMAT_PREFIX + it }
+        kinds += listOf("pdf", "epub", "docx", "txt", "sheet", "comic").map { LibraryFilter.FORMAT_PREFIX + it }
         kinds += BookShelf.collections(this).keys.map { LibraryFilter.COLLECTION_PREFIX + it }
         kinds.forEach { kind ->
             option(filterLabel(kind), libraryFilter.kind == kind) {

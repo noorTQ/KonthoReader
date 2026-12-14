@@ -812,7 +812,7 @@ class VoiceSettingsActivity : ComponentActivity() {
                 if (chosen != null) speech.setVoice(chosen)
                 speech.setSpeechRate(prefs.getFloat("narration_rate", 0.85f).coerceIn(0.5f, 1.5f))
                 speech.setPitch(prefs.getFloat("narration_pitch", 1.0f).coerceIn(0.5f, 1.5f))
-                speech.speak("স্বাগতম। কণ্ঠ PDF Reader আপনাকে বাংলা বই পড়ে শোনাতে সাহায্য করে।", TextToSpeech.QUEUE_FLUSH, null, "bangla-voice-preview")
+                speech.speak("স্বাগতম। কণ্ঠ Reader আপনাকে বাংলা বই পড়ে শোনাতে সাহায্য করে।", TextToSpeech.QUEUE_FLUSH, null, "bangla-voice-preview")
             }
             .setNeutralButton(t("Speech settings", "স্পিচ সেটিংস")) { _, _ -> openDeviceTtsSettings() }
             .setNegativeButton(t("Close", "বন্ধ"), null)

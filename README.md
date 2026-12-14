@@ -1,10 +1,10 @@
-# Kontho PDF Reader
+# Kontho Reader
 
-**Kontho (কণ্ঠ) is a free, open-source Android reader for PDF, EPUB, Word (.docx), text (.txt) and comic (CBZ/CBR) files, with a Bangla-first read-aloud and OCR for scanned books.**
+**Kontho (কণ্ঠ) is a free, open-source Android reader for PDF, EPUB, Word (.docx), Excel (.xlsx), CSV, text (.txt) and comic (CBZ/CBR) files, with a Bangla-first read-aloud and OCR for scanned books.**
 
 Built with Kotlin for Android and released under the GPL-3.0 licence. Kontho reads Bangla, English and Arabic: it can recognise text on scanned or image-only PDF pages with OCR and read it aloud, and it reads EPUB books, DOCX documents and TXT files aloud too. Every reader looks and works the same: the same ⋮ menu, reading colours (light, dark, sepia, inverted), scroll direction and gestures, and buttons you place where you like.
 
-**Supported files:** PDF · EPUB · DOCX · TXT · CBZ · CBR (comics and manga).
+**Supported files:** PDF · EPUB · DOCX · XLSX · CSV · TXT · CBZ · CBR (comics and manga).
 
 ## Download
 
@@ -14,7 +14,7 @@ Install the APK on your Android device. Your PDF files remain in the folders and
 
 ## License
 
-Kontho PDF Reader is free software under the **GNU GPL v3 or later** (see `LICENSE`): you may use, study, share and change it, and any version you share must stay open under the same license. Credits and the licenses of the libraries and models it uses are in `THIRD_PARTY_NOTICES.md`. The optional Bangla voice model is CC BY-NC 4.0 (non-commercial). Contributions are welcome: see `CONTRIBUTING.md`.
+Kontho Reader is free software under the **GNU GPL v3 or later** (see `LICENSE`): you may use, study, share and change it, and any version you share must stay open under the same license. Credits and the licenses of the libraries and models it uses are in `THIRD_PARTY_NOTICES.md`. The optional Bangla voice model is CC BY-NC 4.0 (non-commercial). Contributions are welcome: see `CONTRIBUTING.md`.
 
 ## Support Kontho
 

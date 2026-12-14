@@ -49,7 +49,7 @@ class UpdatesActivity : PageActivity() {
             }
             val notes = result.releaseNotes?.let { formatNotes(it) }?.takeIf { it.isNotBlank() }
                 ?: t("The latest release has no changelog yet.", "সর্বশেষ রিলিজে এখনো পরিবর্তনের বিবরণ নেই।")
-            changelog.text = "${result.releaseTitle ?: "Kontho PDF Reader"} · ${result.latestVersion}\n\n$notes"
+            changelog.text = "${result.releaseTitle ?: "Kontho Reader"} · ${result.latestVersion}\n\n$notes"
         }
     }
 

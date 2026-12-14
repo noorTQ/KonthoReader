@@ -157,7 +157,7 @@ object GithubReleaseChecker {
                 tag,
                 "$RELEASES_URL/tag/$tag",
                 "$RELEASES_URL/download/$tag/Kontho-PDF-Reader-$tag.apk",
-                releaseTitle = "Kontho PDF Reader $version",
+                releaseTitle = "Kontho Reader $version",
                 releaseNotes = fetchNotes(version)
             )
         } finally {

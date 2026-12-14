@@ -60,9 +60,9 @@ android {
         applicationId = "org.kontho.pdfreader"
         minSdk = 23
         targetSdk = 36
-        versionCode = 51
-        versionName = "1.9.6"
-        manifestPlaceholders["appLabel"] = "Kontho PDF Reader"
+        versionCode = 52
+        versionName = "1.10.0"
+        manifestPlaceholders["appLabel"] = "Kontho Reader"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")

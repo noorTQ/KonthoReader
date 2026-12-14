@@ -15,6 +15,9 @@ object BookSharing {
     fun mimeFor(name: String): String = when (BookFormats.extensionOf(name)) {
         "epub" -> "application/epub+zip"
         "txt" -> "text/plain"
+        "csv" -> "text/csv"
+        "tsv" -> "text/tab-separated-values"
+        "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         "cbz" -> "application/vnd.comicbook+zip"
         "cbr" -> "application/vnd.comicbook-rar"
