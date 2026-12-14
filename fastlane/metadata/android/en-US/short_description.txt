@@ -1,1 +1,1 @@
-Free reader for PDF, EPUB, DOCX, XLSX, CSV, TXT and comics, with Bangla read-aloud
+Free reader for PDF, EPUB, Word, Excel, CSV, TXT and comics with Bangla voice
