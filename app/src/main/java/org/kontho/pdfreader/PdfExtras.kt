@@ -17,7 +17,10 @@ import com.tom_roush.pdfbox.text.PDFTextStripperByArea
 object PdfExtras {
     class Entry(val title: String, val page: Int, val depth: Int)
 
-    class Comment(val page: Int, val author: String, val text: String, val quote: String)
+    class Comment(
+        val page: Int, val author: String, val text: String, val quote: String,
+        val left: Float = 0f, val top: Float = 0f, val right: Float = 0f, val bottom: Float = 0f
+    )
 
     private val markupWithText = setOf("Highlight", "Underline", "StrikeOut", "Squiggly")
 
@@ -87,7 +90,17 @@ object PdfExtras {
                             ""
                         }
                     }
-                    result += Comment(index, annotation.titlePopup.orEmpty().trim(), text, quote)
+                    val box = page.mediaBox
+                    val area = annotation.rectangle
+                    val boxWidth = box.width.coerceAtLeast(1f)
+                    val boxHeight = box.height.coerceAtLeast(1f)
+                    result += if (area != null) Comment(
+                        index, annotation.titlePopup.orEmpty().trim(), text, quote,
+                        ((area.lowerLeftX - box.lowerLeftX) / boxWidth).coerceIn(0f, 1f),
+                        ((box.upperRightY - area.upperRightY) / boxHeight).coerceIn(0f, 1f),
+                        ((area.upperRightX - box.lowerLeftX) / boxWidth).coerceIn(0f, 1f),
+                        ((box.upperRightY - area.lowerLeftY) / boxHeight).coerceIn(0f, 1f)
+                    ) else Comment(index, annotation.titlePopup.orEmpty().trim(), text, quote)
                 }
             }
             result

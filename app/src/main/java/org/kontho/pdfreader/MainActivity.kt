@@ -114,6 +114,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private var pageCount = 0
     private var pageText = ""
     private val pageLinksByPage = mutableMapOf<Int, List<PdfLinkRegion>>()
+    private val pageCommentsByPage = mutableMapOf<Int, List<PdfLinkRegion>>()
+    private var loadedPdfComments: List<PdfExtras.Comment>? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var isNarrating = false
@@ -1577,6 +1579,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         pageTextCache.clear()
         pageDimensions = emptyList()
         pageLinksByPage.clear()
+        pageCommentsByPage.clear()
+        loadedPdfComments = null
         queuedPageRenders.clear()
         releaseReaderBitmaps()
         stopReaderNarration()
@@ -1652,6 +1656,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                     pageCount = sizes.size
                     pageLinksByPage.clear()
                     pageLinksByPage.putAll(linkSnapshot.linksByPage)
+                    pageCommentsByPage.clear()
+                    pageCommentsByPage.putAll(linkSnapshot.commentsByPage)
                     val restore = initialPage.coerceIn(0, (sizes.size - 1).coerceAtLeast(0))
                     currentPage = restore
                     buildContinuousPages(generation, restore)
@@ -2592,12 +2598,35 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun pdfCommentItems(comments: List<PdfExtras.Comment>) = comments.map { c ->
+        val head = tr("Page ${c.page + 1}", "পৃষ্ঠা ${c.page + 1}") + if (c.author.isNotEmpty()) " · ${c.author}" else ""
+        CommentsUi.Item(head, c.quote, c.text) { showPage(c.page); showReaderOverlays() }
+    }
+
     private fun showCommentList(comments: List<PdfExtras.Comment>) {
-        val items = comments.map { c ->
-            val head = tr("Page ${c.page + 1}", "পৃষ্ঠা ${c.page + 1}") + if (c.author.isNotEmpty()) " · ${c.author}" else ""
-            CommentsUi.Item(head, c.quote, c.text) { showPage(c.page); showReaderOverlays() }
+        loadedPdfComments = comments
+        CommentsUi.show(this, pdfCommentItems(comments)) { showReaderOverlays() }
+    }
+
+    private fun openCommentAt(pageIndex: Int, x: Float, y: Float) {
+        val book = currentBook ?: return
+        fun show(all: List<PdfExtras.Comment>) {
+            val hit = all.withIndex()
+                .filter { (_, c) -> c.page == pageIndex && x >= c.left && x <= c.right && y >= c.top && y <= c.bottom }
+                .minByOrNull { (_, c) -> (c.right - c.left) * (c.bottom - c.top) } ?: return
+            val items = pdfCommentItems(all)
+            mainHandler.removeCallbacks(hideReaderOverlaysRunnable)
+            CommentsUi.showDetail(this, items, items[hit.index]) { showReaderOverlays() }
         }
-        CommentsUi.show(this, items) { showReaderOverlays() }
+        loadedPdfComments?.let { show(it); return }
+        setBusy(tr("Reading comments…", "মন্তব্য পড়া হচ্ছে…"))
+        PdfExtras.loadComments(this, book.uri, activePdfPassword) { comments ->
+            clearBusy()
+            if (comments != null) {
+                loadedPdfComments = comments
+                show(comments)
+            }
+        }
     }
 
     private fun downloadCurrentBook() {
@@ -2893,6 +2922,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                             .minByOrNull { (it.right - it.left) * (it.bottom - it.top) }
                         if (link != null) {
                             confirmOpenPdfLink(link.url)
+                            true
+                        } else if (pageCommentsByPage[pageIndex].orEmpty().any { x >= it.left && x <= it.right && y >= it.top && y <= it.bottom }) {
+                            openCommentAt(pageIndex, x, y)
                             true
                         } else {
                             false

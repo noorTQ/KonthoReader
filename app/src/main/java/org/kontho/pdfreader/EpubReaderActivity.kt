@@ -352,6 +352,10 @@ class EpubReaderActivity : ComponentActivity() {
 
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url
+            if (url.scheme == "kontho-comment") {
+                openDocComment(url.schemeSpecificPart?.toIntOrNull())
+                return true
+            }
             if (url.host == HOST) {
                 val path = URLDecoder.decode((url.encodedPath ?: "").removePrefix("/").replace("+", "%2B"), "UTF-8")
 
@@ -586,20 +590,29 @@ class EpubReaderActivity : ComponentActivity() {
         }
     }
 
+    private fun docCommentItems() = docComments.map { c ->
+        val who = listOf(c.author, c.date).filter { it.isNotBlank() }.joinToString(" · ")
+        CommentsUi.Item("💬 ${c.number}" + (if (who.isNotEmpty()) " · $who" else ""), "", c.text) {
+            goToChapter(c.chapter, c.anchor)
+            chrome.keepVisible()
+        }
+    }
+
     private fun showDocComments() {
         chrome.pauseHide()
         if (docComments.isEmpty()) {
             CommentsUi.showEmpty(this) { chrome.keepVisible() }
             return
         }
-        val items = docComments.map { c ->
-            val who = listOf(c.author, c.date).filter { it.isNotBlank() }.joinToString(" · ")
-            CommentsUi.Item("💬 ${c.number}" + (if (who.isNotEmpty()) " · $who" else ""), "", c.text) {
-                goToChapter(c.chapter, c.anchor)
-                chrome.keepVisible()
-            }
-        }
-        CommentsUi.show(this, items) { chrome.keepVisible() }
+        CommentsUi.show(this, docCommentItems()) { chrome.keepVisible() }
+    }
+
+    private fun openDocComment(number: Int?) {
+        val index = docComments.indexOfFirst { it.number == number }
+        if (index < 0) return
+        chrome.pauseHide()
+        val items = docCommentItems()
+        CommentsUi.showDetail(this, items, items[index]) { chrome.keepVisible() }
     }
 
     private fun openBookNotes() {

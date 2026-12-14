@@ -84,7 +84,7 @@ object CommentsUi {
             .show()
     }
 
-    private fun showDetail(context: Context, items: List<Item>, item: Item, onClosed: () -> Unit) {
+    fun showDetail(context: Context, items: List<Item>, item: Item, onClosed: () -> Unit) {
         val palette = Ui.palette(context)
         val box = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         if (item.quote.isNotEmpty()) {
