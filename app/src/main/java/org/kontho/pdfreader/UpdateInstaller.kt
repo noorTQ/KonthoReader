@@ -10,6 +10,34 @@ import androidx.documentfile.provider.DocumentFile
 
 object UpdateInstaller {
     data class Found(val version: String, val uri: Uri)
+    data class Scan(val found: Found?, val downloading: Boolean)
+
+    private const val WAIT_KEY = "update_wait_until_ms"
+    private const val WAIT_MS = 20L * 60L * 1000L
+
+    private fun prefs(context: Context) = context.getSharedPreferences("kontho_library", Context.MODE_PRIVATE)
+
+    fun markDownloadStarted(context: Context) {
+        prefs(context).edit().putLong(WAIT_KEY, System.currentTimeMillis() + WAIT_MS).apply()
+    }
+
+    fun waitingForDownload(context: Context): Boolean = System.currentTimeMillis() < prefs(context).getLong(WAIT_KEY, 0L)
+
+    fun clearWait(context: Context) {
+        prefs(context).edit().remove(WAIT_KEY).apply()
+    }
+
+    fun isCompleteApk(context: Context, uri: Uri): Boolean = try {
+        if (uri.scheme == "file") {
+            java.util.zip.ZipFile(java.io.File(uri.path.orEmpty())).use { it.getEntry("AndroidManifest.xml") != null }
+        } else {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { descriptor ->
+                java.util.zip.ZipFile(java.io.File("/proc/self/fd/${descriptor.fd}")).use { it.getEntry("AndroidManifest.xml") != null }
+            } ?: false
+        }
+    } catch (_: Exception) {
+        false
+    }
 
     private val NAME = Regex("^Kontho-PDF-Reader-v?(\\d+(?:\\.\\d+)*)(?:\\s*\\(\\d+\\))?\\.apk$", RegexOption.IGNORE_CASE)
 
@@ -21,7 +49,9 @@ object UpdateInstaller {
             .reduceOrNull { best, next -> if (GithubReleaseChecker.isNewer(next.second, best.second)) next else best }
             ?.first
 
-    fun findDownloaded(context: Context, installed: String): Found? {
+    fun findDownloaded(context: Context, installed: String): Found? = scan(context, installed).found
+
+    fun scan(context: Context, installed: String): Scan {
         val candidates = ArrayList<Pair<String, Uri>>()
         try {
             if (AllFilesAccess.granted(context)) {
@@ -39,9 +69,22 @@ object UpdateInstaller {
             } catch (_: Exception) {
             }
         }
-        val bestName = newest(candidates.map { it.first }, installed) ?: return null
-        val chosen = candidates.first { it.first == bestName }
-        return Found(versionOf(bestName).orEmpty(), chosen.second)
+        val newer = candidates
+            .filter { entry -> versionOf(entry.first)?.let { GithubReleaseChecker.isNewer(it, installed) } == true }
+            .sortedWith { a, b ->
+                val va = versionOf(a.first).orEmpty()
+                val vb = versionOf(b.first).orEmpty()
+                when {
+                    GithubReleaseChecker.isNewer(va, vb) -> -1
+                    GithubReleaseChecker.isNewer(vb, va) -> 1
+                    else -> 0
+                }
+            }
+        if (newer.isEmpty()) return Scan(null, false)
+        for (entry in newer) {
+            if (isCompleteApk(context, entry.second)) return Scan(Found(versionOf(entry.first).orEmpty(), entry.second), false)
+        }
+        return Scan(null, true)
     }
 
     fun canInstall(context: Context): Boolean =
