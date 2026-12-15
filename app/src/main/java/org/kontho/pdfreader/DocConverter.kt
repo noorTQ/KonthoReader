@@ -21,7 +21,7 @@ object DocConverter {
     private const val MAX_TEXT_BYTES = 30L * 1024 * 1024
     private const val CHAPTER_CHARS = 60_000
 
-    fun isConverted(name: String?): Boolean = BookFormats.extensionOf(name) in setOf("txt", "docx")
+    fun isConverted(name: String?): Boolean = BookFormats.extensionOf(name) in setOf("txt", "docx", "csv", "tsv", "xlsx")
 
     fun epubFor(context: Context, uri: Uri, name: String, progress: ((Int) -> Unit)? = null): File {
         val extension = BookFormats.extensionOf(name)
@@ -35,7 +35,12 @@ object DocConverter {
         val title = BookFormats.title(name)
         val part = File(ArchiveCache.dir(context), "$key.conv.part")
         try {
-            val book = if (extension == "docx") fromDocx(source, title) else fromText(source, title)
+            val book = when (extension) {
+                "docx" -> fromDocx(source, title)
+                "xlsx" -> SheetConverter.fromXlsx(source, title)
+                "csv", "tsv" -> SheetConverter.fromCsv(source, title, extension)
+                else -> fromText(source, title)
+            }
             FileOutputStream(part).use { writeEpub(it, book) }
         } catch (error: Exception) {
             part.delete()

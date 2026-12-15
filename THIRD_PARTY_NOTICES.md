@@ -1,6 +1,6 @@
 # Third-party notices
 
-Kontho PDF Reader is free software under the **GNU GPL v3 or later** (see `LICENSE`).
+Kontho Reader is free software under the **GNU GPL v3 or later** (see `LICENSE`).
 It uses the following other people's work, each under its own license. Their licenses allow this use and are compatible with the GPL.
 
 ## Code shipped inside the app

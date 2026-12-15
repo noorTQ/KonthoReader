@@ -1,4 +1,4 @@
-# Google Play release checklist — Kontho PDF Reader
+# Google Play release checklist — Kontho Reader
 
 ## Build status and technical setup
 

@@ -37,7 +37,7 @@ class SplashActivity : ComponentActivity() {
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.kontho_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "কণ্ঠ · Kontho PDF Reader logo"
+            contentDescription = "কণ্ঠ · Kontho Reader logo"
         }
         column.addView(logo, LinearLayout.LayoutParams(Ui.dp(this, 112), Ui.dp(this, 112)).apply {
             bottomMargin = Ui.dp(this@SplashActivity, 18)
@@ -53,7 +53,7 @@ class SplashActivity : ComponentActivity() {
         column.addView(name, wrap())
 
         val product = TextView(this).apply {
-            text = "KONTHO PDF READER"
+            text = "KONTHO READER"
             textSize = 12f
             letterSpacing = 0.2f
             gravity = Gravity.CENTER

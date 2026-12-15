@@ -94,7 +94,7 @@ class SettingsActivity : ComponentActivity() {
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.kontho_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = "কণ্ঠ · Kontho PDF Reader logo"
+            contentDescription = "কণ্ঠ · Kontho Reader logo"
         }
         content.addView(logo, LinearLayout.LayoutParams(dp(112), dp(112)).apply {
             bottomMargin = dp(10)

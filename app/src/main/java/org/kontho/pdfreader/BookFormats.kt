@@ -16,6 +16,10 @@ object BookFormats {
         "application/epub+zip",
         "text/plain",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "text/csv",
+        "text/comma-separated-values",
+        "text/tab-separated-values",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "application/vnd.comicbook+zip",
         "application/vnd.comicbook-rar",
         "application/x-cbz",
@@ -33,7 +37,7 @@ object BookFormats {
 
     fun kindOf(name: String?): BookKind? = when (extensionOf(name)) {
         "pdf" -> BookKind.PDF
-        "epub", "txt", "docx" -> BookKind.EPUB
+        "epub", "txt", "docx", "csv", "tsv", "xlsx" -> BookKind.EPUB
         "cbz", "cbr" -> BookKind.COMIC
         else -> null
     }
@@ -41,6 +45,9 @@ object BookFormats {
     fun extensionForMime(mime: String?): String? = when (mime?.lowercase(Locale.ROOT)) {
         "application/epub+zip" -> "epub"
         "text/plain" -> "txt"
+        "text/csv", "text/comma-separated-values" -> "csv"
+        "text/tab-separated-values" -> "tsv"
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> "xlsx"
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> "docx"
         "application/vnd.comicbook+zip", "application/x-cbz" -> "cbz"
         "application/vnd.comicbook-rar", "application/x-cbr" -> "cbr"

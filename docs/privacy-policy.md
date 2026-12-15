@@ -1,11 +1,11 @@
-# Kontho PDF Reader Privacy Policy
+# Kontho Reader Privacy Policy
 
 **Effective date:** October 25, 2026  
 **Developer/contact:** Tariquzzaman3 — [repository issues](https://github.com/tariquzzaman3/Kontho-PDF-Reader/issues)
 
 ## Information handled by the app
 
-Kontho is a local reader for PDF, EPUB, Word (.docx), text and comic files. It processes books that you open or files and folders to which you explicitly grant access through Android's document picker. The app stores preferences, recent-book references, selected cover-page numbers, OCR text cache, and downloaded OCR language models in private app storage.
+Kontho is a local reader for PDF, EPUB, Word (.docx), Excel (.xlsx), CSV, text and comic files. It processes books that you open or files and folders to which you explicitly grant access through Android's document picker. The app stores preferences, recent-book references, selected cover-page numbers, OCR text cache, and downloaded OCR language models in private app storage.
 
 The app does not provide user accounts and currently includes no advertisements, analytics, or app-operated backend that receives PDF files or recognized OCR text. The app does not sell user data.
 
@@ -39,4 +39,4 @@ Kontho does not include a child-directed account or advertising system. This pol
 
 ## Contact
 
-For privacy questions, contact the developer through [Kontho PDF Reader repository issues](https://github.com/tariquzzaman3/Kontho-PDF-Reader/issues).
+For privacy questions, contact the developer through [Kontho Reader repository issues](https://github.com/tariquzzaman3/Kontho-PDF-Reader/issues).

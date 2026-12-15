@@ -1,4 +1,4 @@
-Kontho (কণ্ঠ) is a free, open-source reader for PDF, EPUB, Word (.docx), text (.txt) and comic (CBZ/CBR) files. It is built for Bangla first, and also reads English and Arabic.
+Kontho (কণ্ঠ) is a free, open-source reader for PDF, EPUB, Word (.docx), Excel (.xlsx), CSV, text (.txt) and comic (CBZ/CBR) files. It is built for Bangla first, and also reads English and Arabic.
 
 <b>Read aloud</b>
 • Reads PDFs, EPUB books, Word and text files aloud; comics can be read by scanning the page text

@@ -151,7 +151,7 @@ jobs:
           # Release notes live in docs/RELEASE_NOTES_<version>.md; without one, a short default is used.
           notes_file="docs/RELEASE_NOTES_${RELEASE_VERSION}.md"
           if [ ! -s "$notes_file" ]; then
-            printf '## Kontho PDF Reader %s\n\nSee the repository for details.\n' "$RELEASE_VERSION" > release-notes.md
+            printf '## Kontho Reader %s\n\nSee the repository for details.\n' "$RELEASE_VERSION" > release-notes.md
             notes_file="release-notes.md"
           fi
 
@@ -162,5 +162,5 @@ jobs:
             "APK-SHA256SUMS.txt" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
-            --title "Kontho PDF Reader ${RELEASE_VERSION}" \
+            --title "Kontho Reader ${RELEASE_VERSION}" \
             --notes-file "$notes_file"

@@ -93,7 +93,7 @@ object AllFilesAccess {
     @Suppress("DEPRECATION")
     private fun mediaStoreBooks(context: Context, excluded: List<String>): List<Triple<Uri, String, String?>> {
         val out = ArrayList<Triple<Uri, String, String?>>()
-        val extensions = listOf("pdf", "epub", "cbz", "cbr", "txt", "docx")
+        val extensions = listOf("pdf", "epub", "cbz", "cbr", "txt", "docx", "csv", "tsv", "xlsx")
         val selection = extensions.joinToString(" OR ") { "${android.provider.MediaStore.Files.FileColumns.DISPLAY_NAME} LIKE ?" }
         try {
             val collection = android.provider.MediaStore.Files.getContentUri("external")
