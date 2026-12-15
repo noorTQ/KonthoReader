@@ -111,6 +111,7 @@ class UpdatesActivity : PageActivity() {
             val browser = packageManager.resolveActivity(intent, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)
                 ?.activityInfo?.packageName
             if (!browser.isNullOrBlank() && browser != "android" && browser != packageName) intent.setPackage(browser)
+            UpdateInstaller.markDownloadStarted(this)
             startActivity(intent)
         } catch (_: Exception) {
             Toast.makeText(this, t("Could not open your default browser.", "ডিফল্ট ব্রাউজার খোলা যায়নি।"), Toast.LENGTH_LONG).show()

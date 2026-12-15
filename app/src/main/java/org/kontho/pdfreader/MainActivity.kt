@@ -274,12 +274,31 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     }
 
     private var offeredUpdateVersion: String? = null
+    private var updatePollScheduled = false
+    private var appResumed = false
+    private val updatePoll = Runnable {
+        updatePollScheduled = false
+        offerDownloadedUpdate()
+    }
 
     private fun offerDownloadedUpdate() {
         if (!preferences.getBoolean("setup_done", false) || !showingLibrary) return
         val installed = try { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() } catch (_: Exception) { return }
         Thread {
-            val found = UpdateInstaller.findDownloaded(this, installed) ?: return@Thread
+            val scan = UpdateInstaller.scan(this, installed)
+            val found = scan.found
+            if (found == null) {
+                if (scan.downloading || UpdateInstaller.waitingForDownload(this)) {
+                    mainHandler.post {
+                        if (!isFinishing && !isDestroyed && appResumed && !updatePollScheduled) {
+                            updatePollScheduled = true
+                            mainHandler.postDelayed(updatePoll, 3000L)
+                        }
+                    }
+                }
+                return@Thread
+            }
+            UpdateInstaller.clearWait(this)
             mainHandler.post {
                 if (isFinishing || isDestroyed || offeredUpdateVersion == found.version) return@post
                 offeredUpdateVersion = found.version
@@ -372,6 +391,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             ) {
                 browserIntent.setPackage(browserPackage)
             }
+            UpdateInstaller.markDownloadStarted(this)
             startActivity(browserIntent)
         } catch (_: Exception) {
             toast("Could not open your default browser to download the APK.")
@@ -386,6 +406,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
 
     override fun onResume() {
         super.onResume()
+        appResumed = true
 
         val clearedAt = preferences.getLong(OcrEngines.KEY_CACHE_CLEARED_AT, 0L)
         if (clearedAt != seenOcrCacheClearedAt) {
@@ -4378,6 +4399,13 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         worker.shutdown()
         thumbnailWorker.shutdown()
         super.onDestroy()
+    }
+
+    override fun onPause() {
+        appResumed = false
+        mainHandler.removeCallbacks(updatePoll)
+        updatePollScheduled = false
+        super.onPause()
     }
 
     override fun onStop() {
