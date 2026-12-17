@@ -218,6 +218,10 @@ class ComicReaderActivity : ComponentActivity() {
                 chrome.pauseHide()
                 SleepTimer.showDialog(this, false, { stopNarration() }) { chrome.keepVisible() }
             },
+            onSkip = {
+                chrome.pauseHide()
+                ReadAloudFilter.showDialog(this, bookKey, BookFormats.title(bookName)) { chrome.keepVisible() }
+            },
             onStop = { stopNarration() },
             onRestart = { restartNarration() },
             onClose = { panelOpen = false; stopNarration() }
@@ -384,7 +388,7 @@ class ComicReaderActivity : ComponentActivity() {
             }
             runOnUiThread {
                 if (run != narrationRun || !narrating) return@runOnUiThread
-                val segments = text.split(Regex("\\n\\s*\\n|\\n")).map { it.trim() }.filter { it.length > 1 }
+                val segments = ReadAloudFilter.clean(this, bookKey, text.split(Regex("\\n\\s*\\n|\\n")).map { it.trim() }.filter { it.length > 1 })
                 if (page != currentPage) goTo(page)
                 if (segments.isEmpty()) {
                     narratePage(page + 1, run, emptyInARow + 1)

@@ -236,7 +236,7 @@ class EpubReaderActivity : ComponentActivity() {
             webViewClient = readerClient()
             toolsEnabled = { LongPressTools.enabled(this@EpubReaderActivity) }
             toolTitles = listOf(
-                TOOL_NOTE to tr("Save note", "নোট সংরক্ষণ"),
+                TOOL_NOTE to tr("Add to note", "নোটে যোগ করুন"),
                 TOOL_DEFINE to tr("Define", "অর্থ খুঁজুন")
             )
             onTool = { id, text -> handleTool(id, text) }
@@ -543,6 +543,7 @@ class EpubReaderActivity : ComponentActivity() {
             this, root, true,
             onPlayPause = { toggleNarration() },
             onSleep = { showSleepTimer() },
+            onSkip = { showReadAloudSkip() },
             onStop = { stopNarration() },
             onRestart = { startNarration(fromStart = true) },
             onClose = { panelOpen = false; stopNarration() }
@@ -772,6 +773,11 @@ class EpubReaderActivity : ComponentActivity() {
         ReadingProgress.set(this, bookKey, fraction)
     }
 
+    private fun showReadAloudSkip() {
+        chrome.pauseHide()
+        ReadAloudFilter.showDialog(this, bookKey, BookFormats.title(bookName)) { chrome.keepVisible() }
+    }
+
     private fun showSleepTimer() {
         chrome.pauseHide()
         SleepTimer.showDialog(this, true, { stopNarration() }) { chrome.keepVisible() }
@@ -913,7 +919,7 @@ class EpubReaderActivity : ComponentActivity() {
         val reading = (chapterOverride ?: currentChapter()).coerceIn(0, opened.spine.size - 1)
         narrationChapter = reading
         val html = opened.read(opened.spine[reading])?.let { String(it, Charsets.UTF_8) }.orEmpty()
-        val segments = ReadAloudFilter.clean(this, EpubText.paragraphs(html))
+        val segments = ReadAloudFilter.clean(this, bookKey, EpubText.paragraphs(html))
         if (segments.isEmpty()) {
 
             if (narrating && reading < opened.spine.size - 1) {

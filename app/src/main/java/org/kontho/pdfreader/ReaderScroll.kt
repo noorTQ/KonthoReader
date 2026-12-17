@@ -58,10 +58,15 @@ object ReaderScroll {
     private fun prefs(context: Context) = context.getSharedPreferences(Ui.PREFS, Context.MODE_PRIVATE)
 
     fun mode(context: Context, bookKey: String, fallback: ScrollMode): ScrollMode =
-        ScrollMode.byId(prefs(context).getString("scroll_mode_$bookKey", null)) ?: fallback
+        ScrollMode.byId(prefs(context).getString("scroll_mode_$bookKey", null))
+            ?: ScrollMode.byId(prefs(context).getString("scroll_mode_default", null))
+            ?: fallback
 
     fun save(context: Context, bookKey: String, mode: ScrollMode) {
-        prefs(context).edit().putString("scroll_mode_$bookKey", mode.id).apply()
+        prefs(context).edit()
+            .putString("scroll_mode_$bookKey", mode.id)
+            .putString("scroll_mode_default", mode.id)
+            .apply()
     }
 
     fun edgeTaps(context: Context): Boolean = prefs(context).getBoolean(EDGE_TAPS, true)

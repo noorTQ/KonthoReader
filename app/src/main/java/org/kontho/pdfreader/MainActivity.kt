@@ -1925,6 +1925,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             else startReadAloud()
         }
         playbackButton("☾", "Sleep timer") { showPdfSleepTimer() }
+        playbackButton("✂", "Skip book name and page numbers") { showPdfReadAloudSkip() }
         playbackButton("■", "Stop reading") {
             stopReaderNarration()
             showReaderOverlays()
@@ -2702,6 +2703,12 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun showPdfReadAloudSkip() {
+        val book = currentBook ?: return
+        mainHandler.removeCallbacks(hideReaderOverlaysRunnable)
+        ReadAloudFilter.showDialog(this, BookFormats.key(book.uri), BookFormats.title(book.name)) { showReaderOverlays() }
+    }
+
     private fun showPdfSleepTimer() {
         mainHandler.removeCallbacks(hideReaderOverlaysRunnable)
         SleepTimer.showDialog(this, false, { stopReaderNarration() }) { showReaderOverlays() }
@@ -3089,12 +3096,36 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 value.substring(start, end).trim()
             } else value.trim()
         }
+        textView.customSelectionActionModeCallback = object : android.view.ActionMode.Callback {
+            override fun onCreateActionMode(mode: android.view.ActionMode, menu: android.view.Menu): Boolean {
+                menu.add(android.view.Menu.NONE, 9201, 100, "Add to note")
+                return true
+            }
+
+            override fun onPrepareActionMode(mode: android.view.ActionMode, menu: android.view.Menu) = false
+
+            override fun onActionItemClicked(mode: android.view.ActionMode, item: android.view.MenuItem): Boolean {
+                if (item.itemId != 9201) return false
+                val start = textView.selectionStart.coerceAtLeast(0)
+                val end = textView.selectionEnd.coerceAtLeast(0)
+                val chosen = textView.text.toString().substring(minOf(start, end), maxOf(start, end)).trim()
+                mode.finish()
+                if (chosen.isBlank()) toast("Select the text to add to a note first.")
+                else {
+                    val saved = Notes.add(this@MainActivity, BookFormats.key(book.uri), BookFormats.title(book.name), "p:$pageIndex", chosen)
+                    toast(if (saved) "Added to notes. Find it under Notes." else "Already in your notes.")
+                }
+                return true
+            }
+
+            override fun onDestroyActionMode(mode: android.view.ActionMode) {}
+        }
         val defineButton = Button(this).apply {
             text = "Define in browser"
             isAllCaps = false
         }
         val highlightButton = Button(this).apply {
-            text = "Save note"
+            text = "Add to note"
             isAllCaps = false
         }
         val ocrButton = Button(this).apply {
@@ -3535,7 +3566,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 if (pageNumberPattern.matches(lines[index])) lines[index] = ""
             }
         }
-        return lines.joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
+        val joined = lines.joinToString("\n")
+        val manual = currentBook?.let { ReadAloudFilter.dropLines(joined, ReadAloudFilter.phrases(this, BookFormats.key(it.uri))) } ?: joined
+        return manual.replace(Regex("\n{3,}"), "\n\n").trim()
     }
 
     private fun isLikelyBookTitle(line: String, bookTitle: String): Boolean {
