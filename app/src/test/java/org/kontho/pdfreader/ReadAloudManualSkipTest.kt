@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class ReadAloudFilterTest {
+class ReadAloudManualSkipTest {
     private val regexes = ReadAloudFilter.phraseRegexes(listOf("The Silent River", "অধ্যায় ৩"))
 
     @Test fun dropsHeaderWithOrWithoutPageNumber() {
