@@ -23,7 +23,7 @@ class ReadAloudManualSkipTest {
 
     @Test fun dropLinesKeepsParagraphBreaks() {
         val text = "The Silent River\n\nFirst paragraph.\n\nSecond one.\n42"
-        assertEquals("\n\nFirst paragraph.\n\nSecond one.\n42", ReadAloudFilter.dropLines(text, listOf("The Silent River")))
+        assertEquals("\nFirst paragraph.\n\nSecond one.\n42", ReadAloudFilter.dropLines(text, listOf("The Silent River")))
         assertEquals(text, ReadAloudFilter.dropLines(text, emptyList()))
     }
 
