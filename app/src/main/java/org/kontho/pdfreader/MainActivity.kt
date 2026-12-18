@@ -676,9 +676,7 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private fun sortBooksInMemory() {
         val field = preferences.getString("sort_field", "name") ?: "name"
         val descending = preferences.getBoolean("sort_descending", false)
-        val comparator = if (field == "date") compareBy<Book> { modifiedFor(it.uri) }
-            else compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
-        books = if (descending) books.sortedWith(comparator.reversed()) else books.sortedWith(comparator)
+        books = LibrarySort.sort(books, field, descending, { it.name }, { modifiedFor(it) })
     }
 
     private fun refreshLibrary(fullScan: Boolean = true) {
@@ -787,11 +785,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             }
             val field = preferences.getString("sort_field", "name") ?: "name"
             val descending = preferences.getBoolean("sort_descending", false)
-            val comparator = if (field == "date") compareBy<Book> { modifiedFor(it.uri) }
-                else compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }
+            modifiedCache.clear()
             val shown = unique.map { withAlias(it) }
-            val sorted = if (descending) shown.sortedWith(comparator.reversed())
-                else shown.sortedWith(comparator)
+            val sorted = LibrarySort.sort(shown, field, descending, { it.name }, { modifiedFor(it) })
             if (fullScan) {
                 saveLibraryCache(unique)
                 preferences.edit().putBoolean(KEY_LIBRARY_SCANNED, true).apply()
@@ -4102,8 +4098,19 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun modifiedFor(uri: Uri): Long {
-        return try { DocumentFile.fromSingleUri(this, uri)?.lastModified() ?: 0L } catch (_: Exception) { 0L }
+    private val modifiedCache = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    private fun modifiedFor(book: Book): Long = modifiedCache.getOrPut(book.uri.toString()) {
+        try {
+            val direct = when {
+                book.path != null -> java.io.File(book.path).lastModified()
+                book.uri.scheme == "file" -> java.io.File(book.uri.path.orEmpty()).lastModified()
+                else -> 0L
+            }
+            if (direct > 0L) direct else DocumentFile.fromSingleUri(this, book.uri)?.lastModified() ?: 0L
+        } catch (_: Exception) {
+            0L
+        }
     }
 
     private fun showBookActions(book: Book) {
