@@ -34,7 +34,6 @@ enum class ReaderAction(val id: String, val icon: Int, val en: String, val bn: S
     fun appliesTo(kind: BookKind): Boolean = when (this) {
         COMMENTS -> kind != BookKind.COMIC
         LONG_PRESS -> kind != BookKind.COMIC
-        TEXT_SIZE -> kind != BookKind.COMIC
         PRINT -> kind == BookKind.PDF
         else -> true
     }
