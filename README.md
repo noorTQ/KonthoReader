@@ -51,13 +51,22 @@ This link opens the external support page; no personal bank-account number is pu
 ### PDF library and reader
 
 - Import books through Android's document picker or add as many library folders as you like (and remove them again in Settings → Book folders). Choose a download folder of your own, too.
-- **Also reads EPUB books, Word (.docx) documents, text (.txt) files and CBZ/CBR comics and manga** (left-to-right, right-to-left or vertical-strip reading). The same reader controls, reading colours and button row are used for every format. Read aloud works for PDF and EPUB; OCR is for PDFs.
-- Browse books in grid or list view, sort by name or modification date, and choose a page for a book's thumbnail. During folder scans, each PDF appears as soon as it is discovered; the selected sort order is restored when scanning finishes.
+- **Also reads EPUB books, Word (.docx) documents, text (.txt) files and CBZ/CBR comics and manga** (left-to-right, right-to-left or vertical-strip reading). The same reader controls, reading colours and button row are used for every format. Read aloud works for PDF, EPUB, Word, text, spreadsheets and comics; OCR ("Text scan") is for PDFs.
+- Browse books in grid or list view, sort by name (natural number order, so Book 2 comes before Book 10) or modification date (unknown dates last), and choose a page for a book's thumbnail. During folder scans, each PDF appears as soon as it is discovered; the selected sort order is restored when scanning finishes.
 - Read pages in one continuous vertical scroll and use pinch gestures or the reader menu to adjust zoom.
 - Rotate the reading screen, keep the display awake while a PDF is open, jump to a page, share a PDF, print it, or save a copy.
 - Use light, dark, or system appearance and choose English or বাংলা for the app interface.
 
 - **PDF page:** five quick icons (read aloud, night view, rotate, share, download) show with the ⋮ menu for 4 seconds. Download saves to Downloads.
+
+### Comments, notes and more
+
+- **Comments in PDF and Word:** open a list of every comment with a short preview and an **Open** button for the full text. Tap a row to jump to its place in the file; tap the 💬 mark in the file to open that comment, and **Back** returns to the same row in the list.
+- **Add to note:** select text and choose *Add to note* in the long-press menu (PDF and EPUB-based readers). Comics can add notes too.
+- **Read-aloud skip (✂):** drop book titles, page numbers or any phrase you list, per book, on top of the automatic filters.
+- **Comics:** pinch to zoom, a zoom-level button, a text-size button and a vertical strip (webtoon) mode.
+- **Spreadsheets:** `.xlsx` and `.csv`/`.tsv` open read-only, one chapter per sheet, with dates and numbers formatted (up to 100,000 rows and 200 columns). Old `.xls` and `.doc` files are not supported.
+- **Updates:** the in-app updater waits for the APK to finish downloading before offering to install it.
 
 ### Settings layout
 
@@ -106,11 +115,16 @@ See the [privacy policy](docs/privacy-policy.md) for more details.
 
 ## Current limitations
 
+- Excel and CSV files are read-only; old `.xls` and `.doc` files and RAR5 comics are not supported.
 - Recognition can be less reliable for low-resolution scans, small text, unusual fonts, multi-column pages, and complex layouts.
 - The title-skip option compares likely header/footer lines with the PDF filename; it cannot reliably detect every printed book title.
 - Background playback depends on Android keeping the app process alive. Force-stopping the app or having the operating system terminate its process stops playback.
 - Kontho currently reads text aloud during playback; exporting narration as standalone audiobook files is not implemented.
 - Renaming and deleting PDFs depend on the permissions provided by Android and the selected document provider.
+
+## Testing
+
+Every pull request runs the compile and unit tests, plus an emulator job that opens a sample PDF, EPUB, DOCX, XLSX, CSV, TXT and CBZ in the real app and checks the readers do not crash. Testing on physical phones is still done by hand.
 
 ## Build from source
 
