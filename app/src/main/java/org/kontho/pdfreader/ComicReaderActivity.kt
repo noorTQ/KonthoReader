@@ -521,7 +521,7 @@ class ComicReaderActivity : ComponentActivity() {
             recycler.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, rtl)
             snap.attachToRecyclerView(recycler)
         }
-        stripFrame.enabled = mode == MODE_WEBTOON
+        stripFrame.zoomActive = mode == MODE_WEBTOON
         stripFrame.reset()
         decodedStripZoom = 1f
         if (mode == MODE_WEBTOON && zoomPercent > 100) stripFrame.post { stripFrame.setZoomCentered(zoomPercent / 100f) }
@@ -799,7 +799,7 @@ class ComicReaderActivity : ComponentActivity() {
 }
 
 private class StripFrame(context: android.content.Context) : FrameLayout(context) {
-    var enabled = false
+    var zoomActive = false
     var onZoomFinished: (Float) -> Unit = {}
     private var zoom = 1f
     private var offsetX = 0f
@@ -852,12 +852,12 @@ private class StripFrame(context: android.content.Context) : FrameLayout(context
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (enabled) scaler.onTouchEvent(event)
+        if (zoomActive) scaler.onTouchEvent(event)
         return super.dispatchTouchEvent(event)
     }
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
-        if (!enabled) return false
+        if (!zoomActive) return false
         if (event.pointerCount > 1 || scaler.isInProgress) return true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -879,7 +879,7 @@ private class StripFrame(context: android.content.Context) : FrameLayout(context
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (!enabled) return false
+        if (!zoomActive) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_MOVE -> if (panning && event.pointerCount == 1) {
                 val dx = event.x - lastX
