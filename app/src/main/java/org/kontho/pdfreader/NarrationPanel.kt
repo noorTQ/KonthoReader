@@ -19,6 +19,7 @@ class NarrationPanel(
     private val chapters: Boolean,
     private val onPlayPause: () -> Unit,
     private val onSleep: () -> Unit,
+    private val onSkip: () -> Unit,
     private val onStop: () -> Unit,
     private val onRestart: () -> Unit,
     private val onClose: () -> Unit
@@ -67,6 +68,7 @@ class NarrationPanel(
         }
         playButton = button("Ⅱ", "Play or pause reading") { onPlayPause() }
         button("☾", "Sleep timer") { onSleep() }
+        button("✂", "Skip book name and page numbers") { onSkip() }
         button("■", "Stop reading") { onStop() }
         button("↻", "Restart current " + if (chapters) "chapter" else "page") { onRestart() }
         button("×", "Close playback controls") { onClose() }

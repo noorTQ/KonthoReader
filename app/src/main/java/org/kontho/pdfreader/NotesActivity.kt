@@ -120,8 +120,8 @@ class NotesActivity : ComponentActivity() {
         }
         empty.visibility = if (notes.isEmpty()) View.VISIBLE else View.GONE
         empty.text = tr(
-            "No notes yet. Long-press text while reading and choose Save note.",
-            "এখনও কোনো নোট নেই। পড়ার সময় লেখা চেপে ধরে “নোট সংরক্ষণ” বেছে নিন।"
+            "No notes yet. Long-press text while reading and choose Add to note.",
+            "এখনও কোনো নোট নেই। পড়ার সময় লেখা চেপে ধরে “নোটে যোগ করুন” বেছে নিন।"
         )
         if (selected.isNotEmpty()) {
             if (selected.size == 1) addAction(tr("Edit", "সম্পাদনা")) { notes.firstOrNull { it.id in selected }?.let { edit(it) } }

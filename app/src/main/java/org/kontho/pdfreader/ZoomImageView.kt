@@ -19,6 +19,17 @@ class ZoomImageView(context: Context) : ImageView(context) {
     private var fitScale = 1f
     private var zoom = 1f
     private val maxZoom = 4f
+    var baseZoom = 1f
+        set(value) {
+            field = value.coerceIn(1f, maxZoom)
+            setZoomLevel(field)
+        }
+
+    fun setZoomLevel(level: Float) {
+        if (drawable == null || width == 0) return
+        val target = level.coerceIn(1f, maxZoom)
+        zoomBy(target / zoom, width / 2f, height / 2f)
+    }
 
     private val scaleDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(detector: ScaleGestureDetector): Boolean {
@@ -105,6 +116,7 @@ class ZoomImageView(context: Context) : ImageView(context) {
         drawMatrix.postScale(fitScale, fitScale)
         drawMatrix.postTranslate((width - iw * fitScale) / 2f, (height - ih * fitScale) / 2f)
         imageMatrix = drawMatrix
+        if (baseZoom > 1f) zoomBy(baseZoom, width / 2f, height / 2f)
     }
 
     private fun zoomBy(factor: Float, focusX: Float, focusY: Float) {

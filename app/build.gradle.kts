@@ -60,8 +60,8 @@ android {
         applicationId = "org.kontho.pdfreader"
         minSdk = 23
         targetSdk = 36
-        versionCode = 53
-        versionName = "1.10.1"
+        versionCode = 54
+        versionName = "1.11.0"
         manifestPlaceholders["appLabel"] = "Kontho Reader"
 
         ndk {

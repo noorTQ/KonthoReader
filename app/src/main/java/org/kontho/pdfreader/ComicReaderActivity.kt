@@ -14,6 +14,8 @@ import android.util.LruCache
 import android.view.Gravity
 import android.view.GestureDetector
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
+import android.view.ViewConfiguration
 import android.content.pm.ActivityInfo
 import android.content.Intent
 import android.content.res.Configuration
@@ -49,6 +51,9 @@ class ComicReaderActivity : ComponentActivity() {
 
     private lateinit var root: FrameLayout
     private lateinit var recycler: RecyclerView
+    private lateinit var stripFrame: StripFrame
+    private var zoomPercent = 100
+    private var decodedStripZoom = 1f
     private lateinit var chrome: ReaderChrome
     private lateinit var loadingLabel: TextView
     private val snap = PagerSnapHelper()
@@ -143,7 +148,20 @@ class ComicReaderActivity : ComponentActivity() {
             setHasFixedSize(false)
             overScrollMode = View.OVER_SCROLL_NEVER
         }
-        root.addView(recycler, FrameLayout.LayoutParams(
+        stripFrame = StripFrame(this).apply {
+            onZoomFinished = { level ->
+                zoomPercent = (level * 100).roundToInt()
+                if (level > decodedStripZoom * 1.3f) {
+                    decodedStripZoom = level
+                    bitmapCache.evictAll()
+                    recycler.adapter?.notifyDataSetChanged()
+                }
+            }
+        }
+        stripFrame.addView(recycler, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        root.addView(stripFrame, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
         ))
         recycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -189,6 +207,8 @@ class ComicReaderActivity : ComponentActivity() {
         actions[ReaderAction.CONTENTS] = { showGoToPage() }
         actions[ReaderAction.THEME] = { showTheme() }
         actions[ReaderAction.BOOKMARKS] = { showBookmarks() }
+        actions[ReaderAction.NOTES] = { showNoteDialog() }
+        actions[ReaderAction.TEXT_SIZE] = { showZoomDialog() }
         actions[ReaderAction.SLEEP_TIMER] = {
             chrome.pauseHide()
             SleepTimer.showDialog(this, false, { stopNarration() }) { chrome.keepVisible() }
@@ -218,6 +238,10 @@ class ComicReaderActivity : ComponentActivity() {
                 chrome.pauseHide()
                 SleepTimer.showDialog(this, false, { stopNarration() }) { chrome.keepVisible() }
             },
+            onSkip = {
+                chrome.pauseHide()
+                ReadAloudFilter.showDialog(this, bookKey, BookFormats.title(bookName)) { chrome.keepVisible() }
+            },
             onStop = { stopNarration() },
             onRestart = { restartNarration() },
             onClose = { panelOpen = false; stopNarration() }
@@ -238,6 +262,11 @@ class ComicReaderActivity : ComponentActivity() {
     }
 
     private fun applyInsets() {
+        if (::recycler.isInitialized) {
+            val strip = mode == MODE_WEBTOON
+            recycler.clipToPadding = false
+            recycler.setPadding(0, if (strip) insetTop else 0, 0, if (strip) insetBottom else 0)
+        }
         if (!::chrome.isInitialized) return
         chrome.setInsets(insetTop, insetBottom)
     }
@@ -384,7 +413,7 @@ class ComicReaderActivity : ComponentActivity() {
             }
             runOnUiThread {
                 if (run != narrationRun || !narrating) return@runOnUiThread
-                val segments = text.split(Regex("\\n\\s*\\n|\\n")).map { it.trim() }.filter { it.length > 1 }
+                val segments = ReadAloudFilter.clean(this, bookKey, text.split(Regex("\\n\\s*\\n|\\n")).map { it.trim() }.filter { it.length > 1 })
                 if (page != currentPage) goTo(page)
                 if (segments.isEmpty()) {
                     narratePage(page + 1, run, emptyInARow + 1)
@@ -492,9 +521,72 @@ class ComicReaderActivity : ComponentActivity() {
             recycler.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, rtl)
             snap.attachToRecyclerView(recycler)
         }
+        stripFrame.zoomActive = mode == MODE_WEBTOON
+        stripFrame.reset()
+        decodedStripZoom = 1f
+        if (mode == MODE_WEBTOON && zoomPercent > 100) stripFrame.post { stripFrame.setZoomCentered(zoomPercent / 100f) }
+        applyInsets()
         recycler.adapter = PageAdapter()
         (recycler.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(page, 0)
         setPage(page)
+    }
+
+    private fun showZoomDialog() {
+        chrome.pauseHide()
+        val editor = ReaderControls.percentEditor(
+            this, Ui.palette(this), tr("Zoom", "জুম"), 100, 400, 25, zoomPercent.coerceIn(100, 400)
+        ) { percent ->
+            zoomPercent = percent
+            if (mode == MODE_WEBTOON) {
+                stripFrame.setZoomCentered(percent / 100f)
+            } else {
+                for (i in 0 until recycler.childCount) {
+                    (recycler.getChildAt(i) as? ZoomImageView)?.baseZoom = percent / 100f
+                }
+            }
+        }
+        KDialog(this)
+            .setTitle(tr("Zoom", "জুম"))
+            .setMessage(tr("Drag the slider, tap − or +, or type a number. You can also pinch the page.", "স্লাইডার টানুন, − বা + চাপুন, অথবা সংখ্যা লিখুন। পৃষ্ঠায় পিঞ্চ করেও জুম করা যায়।"))
+            .setView(editor)
+            .setPositiveButton(tr("Done", "শেষ")) { _, _ -> chrome.keepVisible() }
+            .setOnCancelListener { chrome.keepVisible() }
+            .show()
+    }
+
+    private fun showNoteDialog() {
+        chrome.pauseHide()
+        val page = currentPage
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 4
+            gravity = Gravity.TOP
+            setTextColor(Ui.palette(this@ComicReaderActivity).text)
+            hint = tr("Write a note for this page", "এই পৃষ্ঠার জন্য নোট লিখুন")
+        }
+        KDialog(this)
+            .setTitle(tr("Notes · Page ${page + 1}", "নোট · পৃষ্ঠা ${page + 1}"))
+            .setView(input)
+            .setPositiveButton(tr("Add note", "নোট যোগ করুন")) { _, _ ->
+                val value = input.text.toString().trim()
+                if (value.isNotEmpty()) {
+                    val label = tr("Page ${page + 1}: ", "পৃষ্ঠা ${page + 1}: ")
+                    Notes.add(this, bookKey, BookFormats.title(bookName), "c:$page", label + value)
+                    android.widget.Toast.makeText(this, tr("Added to notes.", "নোটে যোগ হয়েছে।"), android.widget.Toast.LENGTH_SHORT).show()
+                }
+                chrome.keepVisible()
+            }
+            .setNeutralButton(tr("All notes", "সব নোট")) { _, _ ->
+                startActivity(
+                    Intent(this, NotesActivity::class.java)
+                        .putExtra(NotesActivity.EXTRA_KEY, bookKey)
+                        .putExtra(NotesActivity.EXTRA_TITLE, BookFormats.title(bookName))
+                )
+                chrome.keepVisible()
+            }
+            .setNegativeButton(tr("Cancel", "বাতিল")) { _, _ -> chrome.keepVisible() }
+            .setOnCancelListener { chrome.keepVisible() }
+            .show()
     }
 
     private fun fromComicMode(value: String): ScrollMode = when (value) {
@@ -576,7 +668,7 @@ class ComicReaderActivity : ComponentActivity() {
 
     private fun targetWidth(): Int {
         val screen = resources.displayMetrics.widthPixels
-        return if (mode == MODE_WEBTOON) screen else minOf(screen * 2, 2400)
+        return if (mode == MODE_WEBTOON) minOf((screen * decodedStripZoom).toInt(), 2400) else minOf(screen * 2, 2400)
     }
 
     private fun decodePage(index: Int, target: Int): Bitmap? {
@@ -623,6 +715,7 @@ class ComicReaderActivity : ComponentActivity() {
                 }
             } else {
                 ZoomImageView(parent.context).apply {
+                    baseZoom = zoomPercent / 100f
                     layoutParams = RecyclerView.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
                     )
@@ -660,6 +753,7 @@ class ComicReaderActivity : ComponentActivity() {
 
         private fun show(holder: PageHolder, bitmap: Bitmap) {
             holder.image.minimumHeight = 0
+            (holder.image as? ZoomImageView)?.baseZoom = zoomPercent / 100f
             holder.image.colorFilter = ReaderTheme.pageFilter(this@ComicReaderActivity)
             holder.image.setImageBitmap(bitmap)
         }
@@ -701,5 +795,100 @@ class ComicReaderActivity : ComponentActivity() {
         const val MODE_LTR = "ltr"
         const val MODE_RTL = "rtl"
         const val MODE_WEBTOON = "webtoon"
+    }
+}
+
+private class StripFrame(context: android.content.Context) : FrameLayout(context) {
+    var zoomActive = false
+    var onZoomFinished: (Float) -> Unit = {}
+    private var zoom = 1f
+    private var offsetX = 0f
+    private var lastX = 0f
+    private var lastY = 0f
+    private var panning = false
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private val scaler = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScale(detector: ScaleGestureDetector): Boolean {
+            applyZoom(zoom * detector.scaleFactor, detector.focusX)
+            return true
+        }
+
+        override fun onScaleEnd(detector: ScaleGestureDetector) {
+            onZoomFinished(zoom)
+        }
+    })
+
+    private val child: View? get() = if (childCount > 0) getChildAt(0) else null
+
+    fun reset() {
+        zoom = 1f
+        offsetX = 0f
+        child?.let {
+            it.translationX = 0f
+            val params = it.layoutParams
+            if (params.width != ViewGroup.LayoutParams.MATCH_PARENT) {
+                params.width = ViewGroup.LayoutParams.MATCH_PARENT
+                it.layoutParams = params
+            }
+        }
+    }
+
+    fun setZoomCentered(level: Float) {
+        applyZoom(level, width / 2f)
+        onZoomFinished(zoom)
+    }
+
+    private fun applyZoom(requested: Float, focusX: Float) {
+        val target = requested.coerceIn(1f, 4f)
+        val view = child ?: return
+        if (width == 0 || target == zoom) return
+        val contentX = (focusX - offsetX) / zoom
+        zoom = target
+        offsetX = (focusX - contentX * zoom).coerceIn(-(width * zoom - width), 0f)
+        val params = view.layoutParams
+        params.width = (width * zoom).toInt()
+        view.layoutParams = params
+        view.translationX = offsetX
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (zoomActive) scaler.onTouchEvent(event)
+        return super.dispatchTouchEvent(event)
+    }
+
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (!zoomActive) return false
+        if (event.pointerCount > 1 || scaler.isInProgress) return true
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                lastX = event.x
+                lastY = event.y
+                panning = false
+            }
+            MotionEvent.ACTION_MOVE -> if (zoom > 1.01f) {
+                val dx = event.x - lastX
+                val dy = event.y - lastY
+                if (Math.abs(dx) > slop && Math.abs(dx) > Math.abs(dy)) {
+                    panning = true
+                    lastX = event.x
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!zoomActive) return false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> if (panning && event.pointerCount == 1) {
+                val dx = event.x - lastX
+                lastX = event.x
+                offsetX = (offsetX + dx).coerceIn(-(width * zoom - width), 0f)
+                child?.translationX = offsetX
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> panning = false
+        }
+        return true
     }
 }
