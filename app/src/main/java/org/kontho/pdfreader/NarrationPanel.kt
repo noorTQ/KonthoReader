@@ -67,11 +67,13 @@ class NarrationPanel(
             row.addView(this, LinearLayout.LayoutParams(dp(48), dp(40)))
         }
         playButton = button("Ⅱ", "Play or pause reading") { onPlayPause() }
-        button("☾", "Sleep timer") { onSleep() }
-        button("✂", "Skip book name and page numbers") { onSkip() }
         button("■", "Stop reading") { onStop() }
         button("↻", "Restart current " + if (chapters) "chapter" else "page") { onRestart() }
         button("×", "Close playback controls") { onClose() }
+        row.addView(View(activity).apply { setBackgroundColor(Color.argb(70, 255, 255, 255)) },
+            LinearLayout.LayoutParams(dp(1), dp(26)).apply { marginStart = dp(4); marginEnd = dp(4) })
+        button("☾", "Sleep timer") { onSleep() }.apply { alpha = 0.75f; textSize = 18f }
+        button("✂", "Skip book name and page numbers") { onSkip() }.apply { alpha = 0.75f; textSize = 18f }
         root.addView(panel, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL

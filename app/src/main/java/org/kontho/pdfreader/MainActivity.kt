@@ -1920,8 +1920,6 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
             else if (isNarrating) pauseReaderNarration()
             else startReadAloud()
         }
-        playbackButton("☾", "Sleep timer") { showPdfSleepTimer() }
-        playbackButton("✂", "Skip book name and page numbers") { showPdfReadAloudSkip() }
         playbackButton("■", "Stop reading") {
             stopReaderNarration()
             showReaderOverlays()
@@ -1949,6 +1947,10 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                 closePlayer()
             }
         }
+        readerPlaybackButtons.addView(View(this).apply { setBackgroundColor(Color.argb(70, 255, 255, 255)) },
+            LinearLayout.LayoutParams(dp(1), dp(26)).apply { marginStart = dp(4); marginEnd = dp(4) })
+        playbackButton("☾", "Sleep timer") { showPdfSleepTimer() }.apply { alpha = 0.75f; textSize = 18f }
+        playbackButton("✂", "Skip book name and page numbers") { showPdfReadAloudSkip() }.apply { alpha = 0.75f; textSize = 18f }
         root.addView(createProgressPanel(dark), FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM

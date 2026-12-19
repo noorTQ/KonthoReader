@@ -61,8 +61,8 @@ android {
         minSdk = 23
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = 56
-        versionName = "1.11.2"
+        versionCode = 57
+        versionName = "1.11.3"
         manifestPlaceholders["appLabel"] = "Kontho Reader"
 
         ndk {
